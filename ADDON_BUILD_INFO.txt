@@ -1,0 +1,9 @@
+EdgeGesture Addon Layer Build
+=============================
+template_version: 4
+upstream_commit : 0ee073de53f71a4c17049e51a1ad133d7a452790
+applied_at      : 2026-11-08T12:49:34
+enabled_modules : diagnostics
+hooks           : service_connected, accessibility_event
+iron_rule       : 绝不因本应用被微信风控或禁号。模块永远拿不到无障碍事件对象、控件树、截图或按键内容；Registry 转发前先过 WeChatGuard.isProtectedForeground()，微信/QQ/企业微信前台一律不发事件、不计数。
+next            : python verify_wechat_safe.py --src <same dir>

@@ -1,7 +1,12 @@
 package com.edgegesture.evilgodxu.screens.gesture
 
+import com.edgegesture.evilgodxu.data.gesture.VibrationMode
+import com.edgegesture.evilgodxu.screens.gesture.components.VibrationFeedbackCard
+
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,6 +65,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 
@@ -112,7 +118,6 @@ import com.edgegesture.evilgodxu.screens.gesture.service.EdgeGestureAccessibilit
 import com.edgegesture.evilgodxu.ui.adaptive.currentWindowSizeClass
 import com.edgegesture.evilgodxu.screens.gesture.components.ActionSelectionDialog
 import com.edgegesture.evilgodxu.screens.gesture.components.EdgeGestureSection
-import com.edgegesture.evilgodxu.screens.gesture.components.GesturePreview
 import com.edgegesture.evilgodxu.screens.gesture.components.GestureSettingsSwitchItem
 import com.edgegesture.evilgodxu.screens.gesture.components.PermissionCard
 import com.edgegesture.evilgodxu.screens.gesture.components.PermissionGroupCard
@@ -260,21 +265,6 @@ private fun GestureSettingsContent(
                     notificationPermissionLauncher = notificationPermissionLauncher
                 )
 
-                AnimatedVisibility(visible = settings.gestureEnabled) {
-                    GesturePreview(
-                        leftEdgeWidth = settings.leftEdgeWidth,
-                        leftEdgeHeightPercent = settings.leftEdgeHeightPercent,
-                        leftEdgePositionPercent = settings.leftEdgePositionPercent,
-                        leftSegmentCount = settings.leftSegmentCount,
-                        rightEdgeWidth = settings.rightEdgeWidth,
-                        rightEdgeHeightPercent = settings.rightEdgeHeightPercent,
-                        rightEdgePositionPercent = settings.rightEdgePositionPercent,
-                        rightSegmentCount = settings.rightSegmentCount,
-                        bottomEdgeHeight = settings.bottomEdgeHeight,
-                        bottomEdgeWidthPercent = settings.bottomEdgeWidthPercent,
-                        bottomSegmentCount = settings.bottomSegmentCount
-                    )
-                }
             }
 
             // 右侧列：手势设置折叠组件
@@ -306,13 +296,21 @@ private fun GestureSettingsContent(
                         hideFromRecents = settings.hideFromRecents,
                         avoidKeyboardOverlap = settings.avoidKeyboardOverlap,
                         vibrationEnabled = settings.vibrationEnabled,
+                        vibrationMode = VibrationMode.from(settings.vibrationMode),
+                        vibrationStrength = settings.vibrationStrength,
+                        onVibrationModeChange = viewModel::setVibrationMode,
+                        onVibrationStrengthChange = viewModel::setVibrationStrength,
                         doubleSwipeEnabled = settings.doubleSwipeEnabled,
+                        swipeThenHold = settings.swipeThenHold,
                         onHideOverlayChange = viewModel::setHideOverlay,
                         onHideFromRecentsChange = viewModel::setHideFromRecents,
                         onAvoidKeyboardOverlapChange = viewModel::setAvoidKeyboardOverlap,
                         onVibrationEnabledChange = viewModel::setVibrationEnabled,
                         onDoubleSwipeEnabledChange = viewModel::setDoubleSwipeEnabled,
+                        onSwipeThenHoldChange = viewModel::setSwipeThenHold,
                     )
+
+                    ThresholdSettingsCard(settings = settings, viewModel = viewModel)
 
                     MoreGridCard(
                         onSettings = onNavigateToSettings,
@@ -337,23 +335,6 @@ private fun GestureSettingsContent(
             )
 
             AnimatedVisibility(visible = settings.gestureEnabled) {
-                GesturePreview(
-                    leftEdgeWidth = settings.leftEdgeWidth,
-                    leftEdgeHeightPercent = settings.leftEdgeHeightPercent,
-                    leftEdgePositionPercent = settings.leftEdgePositionPercent,
-                    leftSegmentCount = settings.leftSegmentCount,
-                    rightEdgeWidth = settings.rightEdgeWidth,
-                    rightEdgeHeightPercent = settings.rightEdgeHeightPercent,
-                    rightEdgePositionPercent = settings.rightEdgePositionPercent,
-                    rightSegmentCount = settings.rightSegmentCount,
-                    bottomEdgeHeight = settings.bottomEdgeHeight,
-                    bottomEdgeWidthPercent = settings.bottomEdgeWidthPercent,
-                    bottomSegmentCount = settings.bottomSegmentCount,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-            }
-
-            AnimatedVisibility(visible = settings.gestureEnabled) {
                 GestureConfigSummaryCard(
                     settings = settings,
                     onLeftClick = onNavigateToLeftEdge,
@@ -376,13 +357,25 @@ private fun GestureSettingsContent(
                     hideFromRecents = settings.hideFromRecents,
                     avoidKeyboardOverlap = settings.avoidKeyboardOverlap,
                     vibrationEnabled = settings.vibrationEnabled,
+                    vibrationMode = VibrationMode.from(settings.vibrationMode),
+                    vibrationStrength = settings.vibrationStrength,
+                    onVibrationModeChange = viewModel::setVibrationMode,
+                    onVibrationStrengthChange = viewModel::setVibrationStrength,
                     doubleSwipeEnabled = settings.doubleSwipeEnabled,
+                    swipeThenHold = settings.swipeThenHold,
                     onHideOverlayChange = viewModel::setHideOverlay,
                     onHideFromRecentsChange = viewModel::setHideFromRecents,
                     onAvoidKeyboardOverlapChange = viewModel::setAvoidKeyboardOverlap,
                     onVibrationEnabledChange = viewModel::setVibrationEnabled,
                     onDoubleSwipeEnabledChange = viewModel::setDoubleSwipeEnabled,
+                    onSwipeThenHoldChange = viewModel::setSwipeThenHold,
                 )
+            }
+
+            // 【EG-FEATURE 5.2.2-16】独立 AnimatedVisibility：content 不线性排列多个直接子项，
+            // 两张 fillMaxWidth() 卡片塞进同一块会层叠（5.2.2-15 修过的布局 bug）
+            AnimatedVisibility(visible = settings.gestureEnabled) {
+                ThresholdSettingsCard(settings = settings, viewModel = viewModel)
             }
 
             AnimatedVisibility(visible = settings.gestureEnabled) {
@@ -446,11 +439,12 @@ private fun GestureSettingsSwitchesColumn(
         statsPeriod = statsPeriod,
         onToggleService = { enable ->
             if (enable && !uiState.isAccessibilityEnabled) {
-                if (activity != null) {
+                // 【EG-FEATURE 5.3.0-18】先跳转、后开监控：
+                // 原先先开 500ms 轮询，监控首帧若判为已授权会立刻把刚打开的设置页抢回前台
+                val opened = openAccessibilitySettings(context)
+                if (opened && activity != null) {
                     viewModel.startPermissionMonitor(PermissionType.ACCESSIBILITY, activity)
                 }
-                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                context.startActivity(intent)
                 return@ServiceStatusCard
             }
             viewModel.setGestureEnabled(enable)
@@ -489,11 +483,10 @@ private fun GestureSettingsSwitchesColumn(
             description = stringResource(R.string.permission_accessibility_desc),
             granted = uiState.isAccessibilityEnabled,
             onRequest = {
-                if (activity != null) {
+                val opened = openAccessibilitySettings(context)
+                if (opened && activity != null) {
                     viewModel.startPermissionMonitor(PermissionType.ACCESSIBILITY, activity)
                 }
-                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                context.startActivity(intent)
             },
             icon = {
                 Icon(
@@ -509,14 +502,16 @@ private fun GestureSettingsSwitchesColumn(
             description = stringResource(R.string.permission_overlay_desc),
             granted = uiState.overlayGranted,
             onRequest = {
-                if (activity != null) {
+                val opened = openSystemSettings(
+                    context,
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        "package:${context.packageName}".toUri()
+                    )
+                )
+                if (opened && activity != null) {
                     viewModel.startPermissionMonitor(PermissionType.OVERLAY, activity)
                 }
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    "package:${context.packageName}".toUri()
-                )
-                activity?.startActivity(intent)
             },
             icon = {
                 Icon(
@@ -548,13 +543,12 @@ private fun GestureSettingsSwitchesColumn(
             description = stringResource(R.string.permission_battery_desc),
             granted = uiState.batteryOptimized,
             onRequest = {
-                if (activity != null) {
+                // 【EG-FEATURE 5.3.0-18】主用系统「电池优化」设置页，
+                // 不再是直接弹请求白名单对话框
+                val opened = openBatteryOptimizationSettings(context)
+                if (opened && activity != null) {
                     viewModel.startPermissionMonitor(PermissionType.BATTERY_OPTIMIZATION, activity)
                 }
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = "package:${context.packageName}".toUri()
-                }
-                activity?.startActivity(intent)
             },
             icon = {
                 Icon(
@@ -570,13 +564,16 @@ private fun GestureSettingsSwitchesColumn(
             description = stringResource(R.string.permission_query_packages_desc),
             granted = uiState.queryAllPackagesGranted,
             onRequest = {
-                if (activity != null) {
+                val opened = openSystemSettings(
+                    context,
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        "package:${context.packageName}".toUri()
+                    )
+                )
+                if (opened && activity != null) {
                     viewModel.startPermissionMonitor(PermissionType.QUERY_ALL_PACKAGES, activity)
                 }
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = "package:${context.packageName}".toUri()
-                }
-                activity?.startActivity(intent)
             },
             icon = {
                 Icon(
@@ -653,6 +650,8 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
         if (tap != GestureAction.NONE) count++
         if (doubleTap != GestureAction.NONE) count++
         if (longPress != GestureAction.NONE) count++
+        if (reversalFirst != GestureAction.NONE) count++
+        if (reversalSecond != GestureAction.NONE) count++
     }
     // 左侧第2段
     if (settings.leftSegmentCount >= 2) {
@@ -666,6 +665,8 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
             if (tap != GestureAction.NONE) count++
             if (doubleTap != GestureAction.NONE) count++
             if (longPress != GestureAction.NONE) count++
+            if (reversalFirst != GestureAction.NONE) count++
+            if (reversalSecond != GestureAction.NONE) count++
         }
     }
     // 左侧第3段
@@ -680,6 +681,8 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
             if (tap != GestureAction.NONE) count++
             if (doubleTap != GestureAction.NONE) count++
             if (longPress != GestureAction.NONE) count++
+            if (reversalFirst != GestureAction.NONE) count++
+            if (reversalSecond != GestureAction.NONE) count++
         }
     }
     // 右侧第1段
@@ -693,6 +696,8 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
         if (tap != GestureAction.NONE) count++
         if (doubleTap != GestureAction.NONE) count++
         if (longPress != GestureAction.NONE) count++
+        if (reversalFirst != GestureAction.NONE) count++
+        if (reversalSecond != GestureAction.NONE) count++
     }
     // 右侧第2段
     if (settings.rightSegmentCount >= 2) {
@@ -706,6 +711,8 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
             if (tap != GestureAction.NONE) count++
             if (doubleTap != GestureAction.NONE) count++
             if (longPress != GestureAction.NONE) count++
+            if (reversalFirst != GestureAction.NONE) count++
+            if (reversalSecond != GestureAction.NONE) count++
         }
     }
     // 右侧第3段
@@ -720,6 +727,8 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
             if (tap != GestureAction.NONE) count++
             if (doubleTap != GestureAction.NONE) count++
             if (longPress != GestureAction.NONE) count++
+            if (reversalFirst != GestureAction.NONE) count++
+            if (reversalSecond != GestureAction.NONE) count++
         }
     }
     // 底部第1段
@@ -733,6 +742,8 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
         if (tap != GestureAction.NONE) count++
         if (doubleTap != GestureAction.NONE) count++
         if (longPress != GestureAction.NONE) count++
+        if (reversalFirst != GestureAction.NONE) count++
+        if (reversalSecond != GestureAction.NONE) count++
     }
     // 底部第2段
     if (settings.bottomSegmentCount >= 2) {
@@ -746,6 +757,8 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
             if (tap != GestureAction.NONE) count++
             if (doubleTap != GestureAction.NONE) count++
             if (longPress != GestureAction.NONE) count++
+            if (reversalFirst != GestureAction.NONE) count++
+            if (reversalSecond != GestureAction.NONE) count++
         }
     }
     // 底部第3段
@@ -760,10 +773,59 @@ private fun countNonNoneGestures(settings: GestureSettingsState): Int {
             if (tap != GestureAction.NONE) count++
             if (doubleTap != GestureAction.NONE) count++
             if (longPress != GestureAction.NONE) count++
+            if (reversalFirst != GestureAction.NONE) count++
+            if (reversalSecond != GestureAction.NONE) count++
         }
     }
     return count
 }
+
+/**
+ * 【EG-FEATURE 5.3.0-18】统一打开系统设置页。
+ *
+ * 部分国产 ROM 缺少标准 Action 对应的 Activity，或限制直接拉起设置页；
+ * 逐个尝试候选页，全部失败再落到「应用详情」，避免点击「去授权」无反应或崩溃。
+ * 统一补 FLAG_ACTIVITY_NEW_TASK，兼容非 Activity 的 Context。
+ */
+private fun openSystemSettings(context: Context, vararg intents: Intent): Boolean {
+    for (candidate in intents) {
+        try {
+            context.startActivity(Intent(candidate).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return true
+        } catch (e: ActivityNotFoundException) {
+            // 该 ROM 没有这个页面，尝试下一个候选
+        } catch (e: SecurityException) {
+            // 该 ROM 限制直接拉起此页面，尝试下一个候选
+        }
+    }
+    return try {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData("package:${context.packageName}".toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    } catch (e: Exception) {
+        false
+    }
+}
+
+/** 系统「无障碍」授权页；带系统设置首页回落。 */
+private fun openAccessibilitySettings(context: Context): Boolean =
+    openSystemSettings(
+        context,
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS)
+    )
+
+/** 系统「电池优化」设置页；部分 ROM 只支持直接请求白名单，作为二级回落。 */
+private fun openBatteryOptimizationSettings(context: Context): Boolean =
+    openSystemSettings(
+        context,
+        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            .setData("package:${context.packageName}".toUri())
+    )
 
 /**
  * 启动服务状态卡片
@@ -1380,18 +1442,138 @@ private fun SummaryCard(
     }
 }
 
+// 【EG-FEATURE 5.2.2-16】行为参数卡片：三个可调阈值 + 越阈值即触发
+@Composable
+private fun ThresholdSettingsCard(
+    settings: GestureSettingsState,
+    viewModel: GestureSettingsViewModel,
+    modifier: Modifier = Modifier
+) {
+    var swipeThreshold by remember(settings.swipeThresholdPx) {
+        mutableStateOf(settings.swipeThresholdPx.toFloat())
+    }
+    var doubleTapTimeout by remember(settings.doubleTapTimeoutMs) {
+        mutableStateOf(settings.doubleTapTimeoutMs.toFloat())
+    }
+    var holdTimeout by remember(settings.holdTimeoutMs) {
+        mutableStateOf(settings.holdTimeoutMs.toFloat())
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.feature_threshold_card_title),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.2.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 10.dp)
+        )
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(0.95f),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ThresholdSlider(
+                        label = stringResource(R.string.feature_swipe_threshold_title),
+                        value = swipeThreshold,
+                        range = 30f..160f,
+                        steps = 25,
+                        unit = "px",
+                        onValueChange = { swipeThreshold = it },
+                        onFinished = { viewModel.setSwipeThresholdPx(swipeThreshold.toInt()) }
+                    )
+                    ThresholdSlider(
+                        label = stringResource(R.string.feature_double_tap_timeout_title),
+                        value = doubleTapTimeout,
+                        range = 100f..500f,
+                        steps = 39,
+                        unit = "ms",
+                        onValueChange = { doubleTapTimeout = it },
+                        onFinished = { viewModel.setDoubleTapTimeoutMs(doubleTapTimeout.toInt()) }
+                    )
+                    ThresholdSlider(
+                        label = stringResource(R.string.feature_hold_timeout_title),
+                        value = holdTimeout,
+                        range = 100f..600f,
+                        steps = 49,
+                        unit = "ms",
+                        onValueChange = { holdTimeout = it },
+                        onFinished = { viewModel.setHoldTimeoutMs(holdTimeout.toInt()) }
+                    )
+                    GestureSettingsSwitchItem(
+                        title = stringResource(R.string.feature_trigger_on_threshold_title),
+                        subtitle = stringResource(R.string.feature_trigger_on_threshold_desc),
+                        checked = settings.triggerOnThreshold,
+                        onCheckedChange = viewModel::setTriggerOnThreshold
+                    )
+                    Text(
+                        text = stringResource(R.string.feature_threshold_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThresholdSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    unit: String,
+    onValueChange: (Float) -> Unit,
+    onFinished: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "$label  ${value.toInt()} $unit",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = range,
+            steps = steps,
+            onValueChangeFinished = onFinished,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
 @Composable
 private fun TriggerAreaSettingsCard(
     hideOverlay: Boolean,
     hideFromRecents: Boolean,
     avoidKeyboardOverlap: Boolean,
     vibrationEnabled: Boolean,
+    // 【EG-FEATURE 功能层】震动模式与自定义强度
+    vibrationMode: VibrationMode,
+    vibrationStrength: Int,
+    onVibrationModeChange: (VibrationMode) -> Unit,
+    onVibrationStrengthChange: (Int) -> Unit,
     doubleSwipeEnabled: Boolean,
+    // 【EG-FEATURE 5.2.2-13】全局顺序开关
+    swipeThenHold: Boolean,
     onHideOverlayChange: (Boolean) -> Unit,
     onHideFromRecentsChange: (Boolean) -> Unit,
     onAvoidKeyboardOverlapChange: (Boolean) -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
     onDoubleSwipeEnabledChange: (Boolean) -> Unit,
+    onSwipeThenHoldChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -1444,12 +1626,14 @@ private fun TriggerAreaSettingsCard(
                     onCheckedChange = onAvoidKeyboardOverlapChange
                 )
 
-                // 震动反馈
-                GestureSettingsSwitchItem(
-                    title = stringResource(R.string.settings_vibration_title),
-                    subtitle = stringResource(R.string.settings_vibration_desc),
-                    checked = vibrationEnabled,
-                    onCheckedChange = onVibrationEnabledChange
+                // 震动反馈（【EG-FEATURE】总开关 + 随系统/自定义 + 强度滑块）
+                VibrationFeedbackCard(
+                    vibrationEnabled = vibrationEnabled,
+                    vibrationMode = vibrationMode,
+                    vibrationStrength = vibrationStrength,
+                    onEnabledChange = onVibrationEnabledChange,
+                    onModeChange = onVibrationModeChange,
+                    onStrengthChange = onVibrationStrengthChange
                 )
 
                 // 二次滑动
@@ -1458,6 +1642,14 @@ private fun TriggerAreaSettingsCard(
                     subtitle = stringResource(R.string.gesture_double_swipe_desc),
                     checked = doubleSwipeEnabled,
                     onCheckedChange = onDoubleSwipeEnabledChange
+                )
+
+                // 【EG-FEATURE 5.2.2-13】长按与滑动的先后次序（全局）
+                GestureSettingsSwitchItem(
+                    title = stringResource(R.string.gesture_swipe_then_hold_title),
+                    subtitle = stringResource(R.string.gesture_swipe_then_hold_desc),
+                    checked = swipeThenHold,
+                    onCheckedChange = onSwipeThenHoldChange
                 )
             }
         }

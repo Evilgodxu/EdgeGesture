@@ -68,18 +68,23 @@ import com.edgegesture.evilgodxu.data.app.AppRepository
 import com.edgegesture.evilgodxu.data.gesture.EdgePosition
 import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsKeys
+import com.edgegesture.evilgodxu.data.gesture.isSegmentEnabled
 import com.edgegesture.evilgodxu.screens.gesture.components.ActionSelectionDialog
 import com.edgegesture.evilgodxu.screens.gesture.components.AppPickerDialog
+import com.edgegesture.evilgodxu.screens.gesture.components.SegmentGestureSwitchCard
 import com.edgegesture.evilgodxu.screens.gesture.components.getActionDisplayName
 import kotlin.math.roundToInt
 
 enum class EdgeType { LEFT, RIGHT, BOTTOM }
 
-// 点击类手势在配置列表中的起始槽位（单击/双击/长按）
-private const val TAP_SLOT_START = 6
+// 【EG-FEATURE 5.2.2-12】槽位 6/7 为往复滑动，点击类顺延到 8/9/10
+private const val REVERSAL_SLOT_FIRST = 6
+private const val REVERSAL_SLOT_SECOND = 7
+private const val TAP_SLOT_START = 8
 
-// 手势行图标着色：长按+滑动为紫色，点击类为青色
+// 手势行图标着色：长按+滑动为紫色，往复为柔和紫，点击类为青色
 private val SwipeLongPressIconColor = Color(0xFFa371f7)
+private val ReversalIconColor = Color(0xFF8E6CBF)
 private val TapIconColor = Color(0xFF00BFA5)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -135,6 +140,16 @@ fun EdgeGestureConfigScreen(
     }
     // 分段数量本地状态，拖动预览用，松手时才持久化
     var localSegmentCount by remember(currentSettings, edgeType) { mutableIntStateOf(maxSegments) }
+
+    // 【EG-FEATURE】当前选中分段的手势开关（默认关闭）
+    val segmentEnabled = currentSettings?.isSegmentEnabled(
+        when (edgeType) {
+            EdgeType.LEFT -> EdgePosition.LEFT
+            EdgeType.RIGHT -> EdgePosition.RIGHT
+            EdgeType.BOTTOM -> EdgePosition.BOTTOM
+        },
+        selectedSegment - 1
+    ) ?: false
 
     Scaffold(
         topBar = {
@@ -284,6 +299,15 @@ fun EdgeGestureConfigScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
+            // 【EG-FEATURE】分段手势开关（默认关闭；只决定该段触摸是否启用，下方设置项始终可编辑）
+            SegmentGestureSwitchCard(
+                enabled = segmentEnabled,
+                onEnabledChange = { enabled ->
+                    viewModel.saveSegmentEnabled(edgeType, selectedSegment, enabled)
+                }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
             // 手势动作列表卡片
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -292,23 +316,32 @@ fun EdgeGestureConfigScreen(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    val gestureLabels = getGestureLabels(edgeType)
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    val gestureLabels = getGestureLabels(edgeType, currentSettings?.swipeThenHold == true)
                     val gestures = getGestureActions(edgeType, selectedSegment, currentSettings)
                     gestures.forEachIndexed { index, (action, key) ->
-                        // 槽位 6..8 为点击类手势，无方向图标，用独立着色区分
+                        // 【EG-FEATURE 5.2.2-12】6/7 往复滑动，8..10 点击类
                         val isTapGesture = index >= TAP_SLOT_START
+                        val isReversal = index == REVERSAL_SLOT_FIRST || index == REVERSAL_SLOT_SECOND
                         GestureActionRow(
                             label = gestureLabels[index],
                             actionName = resolveActionDisplayName(action, key, currentSettings, appNameByPackage),
                             icon = if (isTapGesture) Icons.Outlined.TouchApp else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            iconRotation = if (isTapGesture) 0f else gestureIconRotation(edgeType, index),
+                            iconRotation = when {
+                                isTapGesture -> 0f
+                                isReversal -> -45f
+                                else -> gestureIconRotation(edgeType, index)
+                            },
                             iconColor = when {
                                 isTapGesture -> TapIconColor
+                                isReversal -> ReversalIconColor
                                 index % 2 == 1 -> SwipeLongPressIconColor
                                 else -> MaterialTheme.colorScheme.primary
                             },
                             onClick = {
+                                // 【EG-FEATURE】分段关闭只停用该段触摸，设置项照常可编辑（先配好，打开开关即生效）
                                 currentActionKey = key
                                 showActionDialog = true
                             }
@@ -331,6 +364,7 @@ fun EdgeGestureConfigScreen(
             currentAction = getCurrentActionForDialog(edgeType, selectedSegment, currentSettings, pendingKey),
             currentRemindMinutes = currentSettings.remindMinutes[pendingKey.name]
                 ?: GestureSettingsKeys.DEFAULT_REMIND_MINUTES,
+            shortcutSlotKey = pendingKey.name,
             onDismiss = { showActionDialog = false },
             onActionSelected = { action ->
                 if (action == GestureAction.LAUNCH_APP) {
@@ -383,7 +417,14 @@ private fun resolveActionDisplayName(
     } else {
         null
     }
-    return appName ?: getActionDisplayName(action)
+    // 【EG-FEATURE 5.2.2-10】快捷方式按槽位显示目标名，区分不同手势绑定的抽屉
+    val shortcutName = if (action == GestureAction.SHORTCUT) {
+        settings?.shortcutLabels?.get(key.name) ?: settings?.legacyShortcutLabel
+    } else {
+        null
+    }
+    val base = getActionDisplayName(action)
+    return appName ?: shortcutName?.let { "$base · $it" } ?: base
 }
 
 // 根据边缘类型与行序号确定方向图标旋转角度，与显示文案解耦
@@ -936,9 +977,11 @@ private fun getGestureActions(
                 edge.swipeUpLong to keys[3],
                 edge.swipeDown to keys[4],
                 edge.swipeDownLong to keys[5],
-                edge.tap to keys[6],
-                edge.doubleTap to keys[7],
-                edge.longPress to keys[8]
+                edge.reversalFirst to keys[6],
+                edge.reversalSecond to keys[7],
+                edge.tap to keys[8],
+                edge.doubleTap to keys[9],
+                edge.longPress to keys[10]
             )
         }
         EdgeType.RIGHT -> {
@@ -955,9 +998,11 @@ private fun getGestureActions(
                 edge.swipeUpLong to keys[3],
                 edge.swipeDown to keys[4],
                 edge.swipeDownLong to keys[5],
-                edge.tap to keys[6],
-                edge.doubleTap to keys[7],
-                edge.longPress to keys[8]
+                edge.reversalFirst to keys[6],
+                edge.reversalSecond to keys[7],
+                edge.tap to keys[8],
+                edge.doubleTap to keys[9],
+                edge.longPress to keys[10]
             )
         }
         EdgeType.BOTTOM -> {
@@ -974,51 +1019,64 @@ private fun getGestureActions(
                 edge.swipeLeftLong to keys[3],
                 edge.swipeRight to keys[4],
                 edge.swipeRightLong to keys[5],
-                edge.tap to keys[6],
-                edge.doubleTap to keys[7],
-                edge.longPress to keys[8]
+                edge.reversalFirst to keys[6],
+                edge.reversalSecond to keys[7],
+                edge.tap to keys[8],
+                edge.doubleTap to keys[9],
+                edge.longPress to keys[10]
             )
         }
     }
 }
 
-// 取指定边缘与分段的 9 个手势动作存储键，顺序与列表展示一致
+// 取指定边缘与分段的 11 个手势动作存储键，顺序与列表展示一致
 private fun gestureKeys(
     position: EdgePosition,
     segment: Int
 ): List<androidx.datastore.preferences.core.Preferences.Key<String>> =
-    (0..8).map { slot -> GestureSettingsKeys.keyFor(position, segment - 1, slot) }
+    (0..10).map { slot -> GestureSettingsKeys.keyFor(position, segment - 1, slot) }
 
 @Composable
-private fun getGestureLabels(edgeType: EdgeType): List<String> {
+private fun getGestureLabels(edgeType: EdgeType, swipeThenHold: Boolean): List<String> {
     val swipeLabels = when (edgeType) {
         EdgeType.LEFT -> listOf(
             stringResource(R.string.gesture_swipe_right),
-            stringResource(R.string.gesture_swipe_right_long),
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_right_long_alt else R.string.gesture_swipe_right_long),
             stringResource(R.string.gesture_swipe_up),
-            stringResource(R.string.gesture_swipe_up_long),
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_up_long_alt else R.string.gesture_swipe_up_long),
             stringResource(R.string.gesture_swipe_down),
-            stringResource(R.string.gesture_swipe_down_long)
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_down_long_alt else R.string.gesture_swipe_down_long)
         )
         EdgeType.RIGHT -> listOf(
             stringResource(R.string.gesture_swipe_left),
-            stringResource(R.string.gesture_swipe_left_long),
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_left_long_alt else R.string.gesture_swipe_left_long),
             stringResource(R.string.gesture_swipe_up),
-            stringResource(R.string.gesture_swipe_up_long),
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_up_long_alt else R.string.gesture_swipe_up_long),
             stringResource(R.string.gesture_swipe_down),
-            stringResource(R.string.gesture_swipe_down_long)
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_down_long_alt else R.string.gesture_swipe_down_long)
         )
         EdgeType.BOTTOM -> listOf(
             stringResource(R.string.gesture_swipe_up),
-            stringResource(R.string.gesture_swipe_up_long),
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_up_long_alt else R.string.gesture_swipe_up_long),
             stringResource(R.string.gesture_swipe_left),
-            stringResource(R.string.gesture_swipe_left_long),
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_left_long_alt else R.string.gesture_swipe_left_long),
             stringResource(R.string.gesture_swipe_right),
-            stringResource(R.string.gesture_swipe_right_long)
+            stringResource(if (swipeThenHold) R.string.gesture_swipe_right_long_alt else R.string.gesture_swipe_right_long)
+        )
+    }
+    // 【EG-FEATURE 5.2.2-12】往复滑动标签：左右边缘纵向，底边横向
+    val reversalLabels = when (edgeType) {
+        EdgeType.LEFT, EdgeType.RIGHT -> listOf(
+            stringResource(R.string.gesture_reversal_up_down),
+            stringResource(R.string.gesture_reversal_down_up)
+        )
+        EdgeType.BOTTOM -> listOf(
+            stringResource(R.string.gesture_reversal_left_right),
+            stringResource(R.string.gesture_reversal_right_left)
         )
     }
     // 点击类手势标签与方向无关，各边缘一致
-    return swipeLabels + listOf(
+    return swipeLabels + reversalLabels + listOf(
         stringResource(R.string.gesture_tap),
         stringResource(R.string.gesture_double_tap),
         stringResource(R.string.gesture_long_press)

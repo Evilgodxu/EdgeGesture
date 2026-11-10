@@ -23,8 +23,8 @@ android {
         applicationId = "com.edgegesture.evilgodxu"
         minSdk = 34
         targetSdk = 37
-        versionCode = 23
-        versionName = "5.3.0"
+        versionCode = 48
+        versionName = "5.3.0-26" // WECHAT_SAFE_VERSION_BUMP EG_FEATURE_VERSION_BUMP
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -48,7 +48,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     androidResources {
@@ -144,10 +144,8 @@ dependencies {
 
     // Shizuku
     implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
 
     // Hidden API Bypass（用于调用 setLaunchWindowingMode 等小窗隐藏 API）
-    implementation(libs.hidden.api.bypass)
 
     // 应用更新网络请求
     implementation(libs.okhttp)

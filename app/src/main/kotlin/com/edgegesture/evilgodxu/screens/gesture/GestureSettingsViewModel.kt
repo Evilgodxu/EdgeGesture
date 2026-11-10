@@ -1,5 +1,9 @@
 package com.edgegesture.evilgodxu.screens.gesture
 
+import com.edgegesture.evilgodxu.data.gesture.VibrationMode
+import com.edgegesture.evilgodxu.data.gesture.saveVibrationMode
+import com.edgegesture.evilgodxu.data.gesture.saveVibrationStrength
+
 import android.Manifest
 import android.app.Activity
 import android.app.Application
@@ -19,6 +23,11 @@ import com.edgegesture.evilgodxu.data.gesture.saveBottomEdgeHeight
 import com.edgegesture.evilgodxu.data.gesture.saveBottomEdgeWidthPercent
 import com.edgegesture.evilgodxu.data.gesture.saveBottomSegmentCount
 import com.edgegesture.evilgodxu.data.gesture.saveDoubleSwipeEnabled
+import com.edgegesture.evilgodxu.data.gesture.saveSwipeThenHold
+import com.edgegesture.evilgodxu.data.gesture.saveSwipeThresholdPx
+import com.edgegesture.evilgodxu.data.gesture.saveDoubleTapTimeoutMs
+import com.edgegesture.evilgodxu.data.gesture.saveHoldTimeoutMs
+import com.edgegesture.evilgodxu.data.gesture.saveTriggerOnThreshold
 import com.edgegesture.evilgodxu.data.gesture.saveGestureEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveAvoidKeyboardOverlap
 import com.edgegesture.evilgodxu.data.gesture.saveBackTapAction
@@ -116,20 +125,28 @@ class GestureSettingsViewModel(
         _waitingPermissionFlow.value = permissionType
 
         permissionMonitorJob = viewModelScope.launch {
+            // 【EG-FEATURE 5.3.0-18】只有真正发生「未授权 -> 已授权」才把应用拉回前台。
+            // 首帧即 true（服务实例残留 / 系统设置串滞后）时只刷新状态，
+            // 否则刚打开的系统设置页会被立刻抢回前台，表现为「点了去授权没反应」。
+            var seenUngranted = false
             permissionMonitor.monitorPermission(permissionType, intervalMs = 500)
                 .collect { granted ->
                     if (granted) {
-                        // 权限已授权，刷新状态并返回应用
+                        // 权限已授权，刷新状态
                         refreshPermissions()
                         _waitingPermissionFlow.value = null
-                        // 将应用带回前台
-                        bringAppToFront(activity)
-                        // 如果是查询应用权限，重置黑名单初始化标志并重新扫描
-                        // 以便用完整权限重新初始化黑名单（包含所有系统应用）
-                        if (permissionType == PermissionType.QUERY_ALL_PACKAGES) {
-                            AppRepository.getInstance(context).onQueryPermissionGranted()
+                        if (seenUngranted) {
+                            // 将应用带回前台
+                            bringAppToFront(activity)
+                            // 如果是查询应用权限，重置黑名单初始化标志并重新扫描
+                            // 以便用完整权限重新初始化黑名单（包含所有系统应用）
+                            if (permissionType == PermissionType.QUERY_ALL_PACKAGES) {
+                                AppRepository.getInstance(context).onQueryPermissionGranted()
+                            }
                         }
                         permissionMonitorJob?.cancel()
+                    } else {
+                        seenUngranted = true
                     }
                 }
         }
@@ -359,11 +376,53 @@ class GestureSettingsViewModel(
         }
     }
 
+    // 【EG-FEATURE】设置震动反馈模式 / 自定义强度
+    fun setVibrationMode(mode: VibrationMode) {
+        viewModelScope.launch {
+            context.saveVibrationMode(mode)
+            EdgeGestureAccessibilityService.updateSettings(context)
+        }
+    }
+
+    fun setVibrationStrength(strength: Int) {
+        viewModelScope.launch {
+            context.saveVibrationStrength(strength)
+            EdgeGestureAccessibilityService.updateSettings(context)
+        }
+    }
+
     // 设置二次滑动开关
     fun setDoubleSwipeEnabled(enabled: Boolean) {
         viewModelScope.launch {
             context.saveDoubleSwipeEnabled(enabled)
         }
+    }
+
+    // 【EG-FEATURE 5.2.2-13】长按与滑动顺序总开关；即时刷新无障碍服务的设置快照
+    fun setSwipeThenHold(enabled: Boolean) {
+        viewModelScope.launch {
+            context.saveSwipeThenHold(enabled)
+            EdgeGestureAccessibilityService.updateSettings(context)
+        }
+    }
+
+    // 【EG-FEATURE 5.2.2-16】行为参数：每次保存后即时刷新服务设置快照，无需重启无障碍服务
+    private fun refreshAfterSave() = EdgeGestureAccessibilityService.updateSettings(context)
+
+    fun setSwipeThresholdPx(value: Int) {
+        viewModelScope.launch { context.saveSwipeThresholdPx(value); refreshAfterSave() }
+    }
+
+    fun setDoubleTapTimeoutMs(value: Int) {
+        viewModelScope.launch { context.saveDoubleTapTimeoutMs(value); refreshAfterSave() }
+    }
+
+    fun setHoldTimeoutMs(value: Int) {
+        viewModelScope.launch { context.saveHoldTimeoutMs(value); refreshAfterSave() }
+    }
+
+    fun setTriggerOnThreshold(enabled: Boolean) {
+        viewModelScope.launch { context.saveTriggerOnThreshold(enabled); refreshAfterSave() }
     }
 
 }

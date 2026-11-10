@@ -34,6 +34,7 @@ import com.edgegesture.evilgodxu.data.gesture.GestureAction
 fun ActionSelectionDialog(
     currentAction: GestureAction,
     currentRemindMinutes: Int,
+    shortcutSlotKey: String = "",
     onDismiss: () -> Unit,
     onActionSelected: (GestureAction) -> Unit,
     onRemindConfirmed: (Int) -> Unit,
@@ -41,6 +42,7 @@ fun ActionSelectionDialog(
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var showRemindDialog by remember { mutableStateOf(false) }
+    var showShortcutDialog by remember { mutableStateOf(false) }
 
     if (showRemindDialog) {
         // 二级对话框：调整定时提醒分钟数
@@ -48,6 +50,19 @@ fun ActionSelectionDialog(
             initialMinutes = currentRemindMinutes,
             onDismiss = { showRemindDialog = false },
             onConfirm = onRemindConfirmed
+        )
+        return
+    }
+
+    if (showShortcutDialog) {
+        // 【EG-FEATURE】二级对话框：选择快捷方式（内置 / 静态 App Shortcuts / 传统 picker）
+        ShortcutSelectionDialog(
+            slotKey = shortcutSlotKey,
+            onDismiss = { showShortcutDialog = false },
+            onConfirmed = {
+                showShortcutDialog = false
+                onActionSelected(GestureAction.SHORTCUT)
+            }
         )
         return
     }
@@ -69,7 +84,11 @@ fun ActionSelectionDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                GestureAction.entries.forEach { action ->
+                // 【EG-FEATURE 5.3.0】屏幕翻译枚举已由上游删除，小窗模式降级为普通启动，
+                // 保留 FREEFORM_MODE 枚举兼容旧配置，但不再出现在选择列表。
+                GestureAction.entries
+                    .filter { it != GestureAction.FREEFORM_MODE }
+                    .forEach { action ->
                     val isSelected = action == currentAction
                     Text(
                         text = getActionDisplayName(action),
@@ -85,11 +104,12 @@ fun ActionSelectionDialog(
                                 }
                             )
                             .clickable {
-                                if (action == GestureAction.REMIND) {
+                                when (action) {
                                     // 定时提醒需先在二级对话框确定分钟数
-                                    showRemindDialog = true
-                                } else {
-                                    onActionSelected(action)
+                                    GestureAction.REMIND -> showRemindDialog = true
+                                    // 【EG-FEATURE】快捷方式先选择目标，再回传 SHORTCUT
+                                    GestureAction.SHORTCUT -> showShortcutDialog = true
+                                    else -> onActionSelected(action)
                                 }
                             }
                             .padding(vertical = 14.dp),

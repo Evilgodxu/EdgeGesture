@@ -22,6 +22,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- 【EG-FEATURE】保证 ACTION_CREATE_SHORTCUT 选择器（如峦鸣抽屉）始终可见 -->
+        <intent>
+            <action android:name="android.intent.action.CREATE_SHORTCUT" />
+        </intent>
+        <package android:name="com.fengnian.folderdrawer" />
     </queries>
 
     <uses-permission android:name="android.permission.REORDER_TASKS" />
@@ -53,6 +58,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 【EG-FEATURE 5.3.0-24】长按磁贴直达应用设置页 -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <service
@@ -66,6 +76,29 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 【EG-FEATURE 5.3.0-24】系统快速设置栏的手势总开关磁贴。
+             BIND_QUICK_SETTINGS_TILE 是约束绑定方的 service 属性，不是 uses-permission；
+             本组件只读/写应用内 gesture_enabled 键，不声明任何无障碍能力位。 -->
+        <service
+            android:name=".screens.gesture.service.GestureTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_gesture"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TILE_CATEGORY"
+                android:value="android.service.quicksettings.CATEGORY_UTILITIES" />
         </service>
 
         <receiver
@@ -89,14 +122,6 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Shizuku Provider -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:multiprocess="false"
-            android:enabled="true"
-            android:exported="true"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <!-- APK 安装文件提供者 -->
         <provider

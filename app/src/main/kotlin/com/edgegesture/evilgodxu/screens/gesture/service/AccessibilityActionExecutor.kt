@@ -1,5 +1,11 @@
 package com.edgegesture.evilgodxu.screens.gesture.service
 
+import com.edgegesture.evilgodxu.data.gesture.ExpandPanelPosition
+import com.edgegesture.evilgodxu.data.gesture.ExpandPanelAnimationSpeed
+import com.edgegesture.evilgodxu.data.gesture.resolvedPanelAnimationSpeed
+import com.edgegesture.evilgodxu.data.gesture.resolvedPanelPosition
+import kotlinx.coroutines.flow.first
+
 import android.accessibilityservice.AccessibilityService
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -12,8 +18,6 @@ import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.VibrationEffect
-import android.os.VibratorManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
@@ -22,6 +26,7 @@ import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsKeys
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.GestureStatsManager
+import com.edgegesture.evilgodxu.data.gesture.ShortcutLauncher
 import com.edgegesture.evilgodxu.data.gesture.expandPanelShortcutsFlow
 import com.edgegesture.evilgodxu.data.gesture.gestureDataStore
 import com.edgegesture.evilgodxu.data.gesture.saveExpandPanelShortcut
@@ -40,6 +45,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import com.edgegesture.evilgodxu.util.WeChatGuard
+import com.edgegesture.evilgodxu.util.FeatureActionGuard
 
 class AccessibilityActionExecutor(
     private val service: AccessibilityService
@@ -53,6 +60,9 @@ class AccessibilityActionExecutor(
 
     private var expandPanelViewManager: ExpandPanelViewManager? = null
     private var pendingExpandPanelShow = false
+    // 【5.3.0-22 F3】等待 WRITE_SETTINGS 授权期间复用触发时那一帧的 settings 快照，
+    // 授权回来后不必再同步读盘。
+    private var pendingPanelSettings: GestureSettingsState? = null
     private val permissionMonitor = PermissionMonitor(service)
     private val executorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -74,9 +84,14 @@ class AccessibilityActionExecutor(
         settings: GestureSettingsState,
         launchAppTarget: String? = null,
         useFreeform: Boolean = false,
-        remindMinutes: Int? = null
+        remindMinutes: Int? = null,
+        shortcutTarget: String? = null
     ) {
         if (action == GestureAction.NONE) return
+        if (WeChatGuard.isProtectedForeground() && WeChatGuard.isUnsafeAction(action.name)) return
+        // 【EG-FEATURE】功能层新增动作：受保护应用前台时不覆盖界面 / 不改变窗口状态
+        if (WeChatGuard.isProtectedForeground() && FeatureActionGuard.shouldBlock(action.name)) return
+
         vibrate(settings)
         GestureStatsManager.incrementGestureCount(service)
 
@@ -95,20 +110,66 @@ class AccessibilityActionExecutor(
             GestureAction.LOCK_SCREEN -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             GestureAction.SCREENSHOT -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
             GestureAction.FREEFORM_MODE -> launchCurrentAppInFreeform()
-            GestureAction.EXPAND_PANEL -> showExpandPanel()
+            GestureAction.EXPAND_PANEL -> showExpandPanel(settings)
             GestureAction.ALIPAY_SCAN -> launchScanAlipay()
             GestureAction.WECHAT_SCAN -> launchScanWechat()
             GestureAction.REMIND -> scheduleReminder(remindMinutes ?: GestureSettingsKeys.DEFAULT_REMIND_MINUTES)
             GestureAction.LAUNCH_APP -> launchAppTarget?.let { launchApp(it, useFreeform) }
+            // 【EG-FEATURE】Vivid Action Picker 补齐的 8 个系统动作
+            GestureAction.MEDIA_PLAY_PAUSE -> ExtraGestureActions.mediaPlayPause(service)
+            GestureAction.NOTIFICATIONS -> ExtraGestureActions.notifications(service)
+            GestureAction.QUICK_SETTINGS -> ExtraGestureActions.quickSettings(service)
+            GestureAction.TOGGLE_SPLIT_SCREEN -> ExtraGestureActions.toggleSplitScreen(service)
+            GestureAction.SHOW_VOLUME_CONTROL -> ExtraGestureActions.showVolumeControl(service)
+            GestureAction.TOGGLE_AUTO_ROTATION -> ExtraGestureActions.toggleAutoRotation(service)
+            GestureAction.CAMERA -> ExtraGestureActions.camera(service)
+            GestureAction.INPUT_METHOD_PICKER -> ExtraGestureActions.inputMethodPicker(service)
+            // 【EG-FEATURE】4 路音量分流 + 当前应用信息（微信前台由 FeatureActionGuard 拦下）
+            GestureAction.VOICE_CALL_VOLUME -> ExtraGestureActions.voiceCallVolume(service)
+            GestureAction.NOTIFICATION_VOLUME -> ExtraGestureActions.notificationVolume(service)
+            GestureAction.SYSTEM_VOLUME -> ExtraGestureActions.systemVolume(service)
+            GestureAction.MEDIA_VOLUME -> ExtraGestureActions.mediaVolume(service)
+            GestureAction.APP_INFO -> ExtraGestureActions.appInfo(service, currentApp)
+            // 【EG-FEATURE】通用快捷方式：启动用户在选择器里保存的目标
+            GestureAction.SHORTCUT -> launchSelectedShortcut(shortcutTarget)
             GestureAction.NONE -> {}
         }
     }
 
-    private fun showExpandPanel() {
+    // 【EG-FEATURE】通用快捷方式：读取已保存的目标并启动
+    private fun launchSelectedShortcut(target: String?) {
+        // 【EG-FEATURE 5.2.2-10】目标由 detector 按手势槽位解析后传入；
+        // 未传（或旧配置）时回落到 5.2.2-9 及以前的全局键。
+        val uri = target?.takeIf { it.isNotBlank() }
+            ?: runBlocking { service.gestureDataStore.data.first() }[
+                GestureSettingsKeys.SHORTCUT_INTENT_URI
+            ].orEmpty()
+        when (uri) {
+            "" -> Unit
+            // 内置入口复用执行器里已验证的实现，新目录文件不含任何受保护包名
+            "egbuiltin:wechat_scan" -> launchScanWechat()
+            "egbuiltin:alipay_scan" -> launchScanAlipay()
+            "egbuiltin:camera" -> ExtraGestureActions.camera(service)
+            else -> ShortcutLauncher.launch(service, uri)
+        }
+    }
+
+    // 【5.3.0-22 F3】扩展面板显示位置 / 偏移 / 动画时长直接取 performAction
+    // 已传入的内存 settings 快照。原先每次展示面板都在主线程 runBlocking
+    // 同步读盘并跑一遍完整的 toGestureSettingsState()，只为了取这 3 个字段。
+    private fun readPanelOptions(settings: GestureSettingsState):
+            Triple<ExpandPanelPosition, Int, ExpandPanelAnimationSpeed> = Triple(
+        settings.resolvedPanelPosition(),
+        settings.expandPanelOffsetDp,
+        settings.resolvedPanelAnimationSpeed()
+    )
+
+    private fun showExpandPanel(settings: GestureSettingsState) {
         if (expandPanelViewManager != null) {
             expandPanelViewManager?.dismiss()
             return
         }
+        val options = readPanelOptions(settings)
         val manager = ExpandPanelViewManager(
             context = service,
             shortcutsFlow = service.expandPanelShortcutsFlow(),
@@ -126,12 +187,16 @@ class AccessibilityActionExecutor(
             onDismiss = {
                 expandPanelViewManager = null
             },
-            permissionCallback = this
+            permissionCallback = this,
+            panelPosition = options.first,
+            panelOffsetDp = options.second,
+            panelAnimationSpeed = options.third
         )
         expandPanelViewManager = manager
         val shown = manager.show()
         if (!shown) {
-            // 权限未授予，等待用户授权后自动显示
+            // 权限未授予，等待用户授权后自动显示；复用同一份 settings 快照
+            pendingPanelSettings = settings
             expandPanelViewManager = null
         }
     }
@@ -183,6 +248,10 @@ class AccessibilityActionExecutor(
     // 权限授予后显示扩展面板
     private fun showExpandPanelAfterPermissionGranted() {
         if (expandPanelViewManager != null) return
+        // 正常情况下由 showExpandPanel() 在等待授权时写入；极端路径回落到默认配置，
+        // 保证面板仍能显示，且不再做主线程同步读盘。
+        val settings = pendingPanelSettings ?: GestureSettingsState()
+        val options = readPanelOptions(settings)
         val manager = ExpandPanelViewManager(
             context = service,
             shortcutsFlow = service.expandPanelShortcutsFlow(),
@@ -200,7 +269,10 @@ class AccessibilityActionExecutor(
             onDismiss = {
                 expandPanelViewManager = null
             },
-            permissionCallback = this
+            permissionCallback = this,
+            panelPosition = options.first,
+            panelOffsetDp = options.second,
+            panelAnimationSpeed = options.third
         )
         expandPanelViewManager = manager
         val shown = manager.show()
@@ -213,6 +285,7 @@ class AccessibilityActionExecutor(
         expandPanelViewManager?.dismiss()
         expandPanelViewManager = null
         pendingExpandPanelShow = false
+        pendingPanelSettings = null
         writeSettingsMonitorJob?.cancel()
     }
 
@@ -226,6 +299,8 @@ class AccessibilityActionExecutor(
 
     // 监听窗口变化事件，维护当前应用和上一个应用
     fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (WeChatGuard.shouldSkip(event?.packageName)) return
+
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             event?.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
@@ -330,12 +405,9 @@ class AccessibilityActionExecutor(
         }
     }
 
+    // 【EG-FEATURE】震动反馈统一走功能层：随系统 / 自定义强度
     private fun vibrate(settings: GestureSettingsState) {
-        if (!settings.vibrationEnabled) return
-
-        val vibratorManager = service.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-        val vibrator = vibratorManager.defaultVibrator
-        vibrator.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
+        service.performGestureVibration(settings)
     }
 
     // ============================================================

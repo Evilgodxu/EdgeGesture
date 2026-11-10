@@ -9,6 +9,7 @@ import android.view.WindowManager
 import androidx.core.graphics.toColorInt
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.EdgePosition
+import com.edgegesture.evilgodxu.data.gesture.isSegmentEnabled
 import com.edgegesture.evilgodxu.log.CrashLogManager
 
 class AccessibilityEdgeViewManager(
@@ -16,6 +17,13 @@ class AccessibilityEdgeViewManager(
     private val gestureDetector: AccessibilityGestureDetector,
     private val onAttachFailed: ((WindowManager.BadTokenException) -> Unit)? = null
 ) {
+    companion object {
+        // 开启段沿用上游半透明红；【EG-FEATURE】关闭段改为半透明灰，
+        // 调试预览时一眼可辨该段触摸已停用。两者都受「隐藏可视触发区」总开关约束。
+        private val ACTIVE_OVERLAY_COLOR = "#40FF0000".toColorInt()
+        private val DISABLED_OVERLAY_COLOR = "#40888888".toColorInt()
+    }
+
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
     private var leftEdgeViews: MutableList<View> = mutableListOf()
@@ -25,6 +33,10 @@ class AccessibilityEdgeViewManager(
     private var leftParamsList: MutableList<WindowManager.LayoutParams> = mutableListOf()
     private var rightParamsList: MutableList<WindowManager.LayoutParams> = mutableListOf()
     private var bottomParamsList: MutableList<WindowManager.LayoutParams> = mutableListOf()
+
+    // 最近一次创建/刷新视图所用的设置。键盘收起恢复触摸时按各段开关复原，
+    // 避免把本来关闭的分段重新变成可触摸。
+    private var lastSettings: GestureSettingsState? = null
 
     private var screenWidth: Int = 0
     private var screenHeight: Int = 0
@@ -39,6 +51,7 @@ class AccessibilityEdgeViewManager(
     }
 
     fun createEdgeViews(settings: GestureSettingsState, settingsProvider: () -> GestureSettingsState) {
+        lastSettings = settings
         updateScreenDimensions()
 
         // 先移除旧视图避免重复添加
@@ -67,10 +80,11 @@ class AccessibilityEdgeViewManager(
                 height = height,
                 gravity = Gravity.START or Gravity.TOP,
                 x = 0,
-                y = y
+                y = y,
+                touchEnabled = settings.isSegmentEnabled(EdgePosition.LEFT, i)
             )
             leftParamsList.add(params)
-            leftEdgeViews.add(createEdgeView(EdgePosition.LEFT, i, settingsProvider))
+            leftEdgeViews.add(createEdgeView(EdgePosition.LEFT, i, settings, settingsProvider))
         }
 
         // 创建右侧边缘触摸区域视图（根据段数动态创建）
@@ -96,10 +110,11 @@ class AccessibilityEdgeViewManager(
                 height = height,
                 gravity = Gravity.END or Gravity.TOP,
                 x = 0,
-                y = y
+                y = y,
+                touchEnabled = settings.isSegmentEnabled(EdgePosition.RIGHT, i)
             )
             rightParamsList.add(params)
-            rightEdgeViews.add(createEdgeView(EdgePosition.RIGHT, i, settingsProvider))
+            rightEdgeViews.add(createEdgeView(EdgePosition.RIGHT, i, settings, settingsProvider))
         }
 
         // 创建底部边缘触摸区域视图（根据段数动态创建）
@@ -125,10 +140,11 @@ class AccessibilityEdgeViewManager(
                 height = bottomHeightPx,
                 gravity = Gravity.BOTTOM or Gravity.START,
                 x = x,
-                y = 0
+                y = 0,
+                touchEnabled = settings.isSegmentEnabled(EdgePosition.BOTTOM, i)
             )
             bottomParamsList.add(params)
-            bottomEdgeViews.add(createEdgeView(EdgePosition.BOTTOM, i, settingsProvider))
+            bottomEdgeViews.add(createEdgeView(EdgePosition.BOTTOM, i, settings, settingsProvider))
         }
     }
 
@@ -137,7 +153,8 @@ class AccessibilityEdgeViewManager(
         height: Int,
         gravity: Int,
         x: Int,
-        y: Int
+        y: Int,
+        touchEnabled: Boolean
     ): WindowManager.LayoutParams {
         return WindowManager.LayoutParams(
             width,
@@ -152,45 +169,86 @@ class AccessibilityEdgeViewManager(
             this.gravity = gravity
             this.x = x
             this.y = y
+            // 【EG-FEATURE】分段关闭时该窗口不接收任何触摸，触摸穿透到下层应用/系统
+            if (!touchEnabled) {
+                this.flags = this.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun createEdgeView(position: EdgePosition, segmentIndex: Int, settingsProvider: () -> GestureSettingsState): View {
+    private fun createEdgeView(
+        position: EdgePosition,
+        segmentIndex: Int,
+        settings: GestureSettingsState,
+        settingsProvider: () -> GestureSettingsState
+    ): View {
         return View(context).apply {
-            setBackgroundColor("#40FF0000".toColorInt())
+            setBackgroundColor(overlayColor(settings.hideOverlay, settings.isSegmentEnabled(position, segmentIndex)))
             gestureDetector.setupGestureDetection(this, position, segmentIndex, settingsProvider)
         }
     }
 
+    private fun overlayColor(hideOverlay: Boolean, segmentEnabled: Boolean): Int = when {
+        hideOverlay -> android.graphics.Color.TRANSPARENT
+        segmentEnabled -> ACTIVE_OVERLAY_COLOR
+        else -> DISABLED_OVERLAY_COLOR
+    }
+
+    /**
+     * 【EG-FEATURE】按分段开关同步该段视图的触摸能力与调试预览颜色。
+     * 只改 params.flags 与背景，窗口布局由调用方统一提交，避免重复 updateViewLayout。
+     */
+    private fun applySegmentState(
+        view: View,
+        params: WindowManager.LayoutParams?,
+        settings: GestureSettingsState,
+        position: EdgePosition,
+        segmentIndex: Int
+    ) {
+        val enabled = settings.isSegmentEnabled(position, segmentIndex)
+        if (params != null) {
+            params.flags = if (enabled) {
+                params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            } else {
+                params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+        }
+        view.setBackgroundColor(overlayColor(settings.hideOverlay, enabled))
+    }
+
     fun showEdgeViews(settings: GestureSettingsState) {
+        lastSettings = settings
         val alpha = if (settings.hideOverlay) 0f else 0.6f
 
         leftEdgeViews.forEachIndexed { index, view ->
             view.alpha = alpha
+            val params = leftParamsList.getOrNull(index)
+            applySegmentState(view, params, settings, EdgePosition.LEFT, index)
             if (view.windowToken == null) {
-                val params = leftParamsList.getOrNull(index)
-                if (params != null) {
-                    safeAddView(view, params)
-                }
+                if (params != null) safeAddView(view, params)
+            } else if (params != null) {
+                safeUpdateViewLayout(view, params, "刷新左侧分段触摸状态")
             }
         }
         rightEdgeViews.forEachIndexed { index, view ->
             view.alpha = alpha
+            val params = rightParamsList.getOrNull(index)
+            applySegmentState(view, params, settings, EdgePosition.RIGHT, index)
             if (view.windowToken == null) {
-                val params = rightParamsList.getOrNull(index)
-                if (params != null) {
-                    safeAddView(view, params)
-                }
+                if (params != null) safeAddView(view, params)
+            } else if (params != null) {
+                safeUpdateViewLayout(view, params, "刷新右侧分段触摸状态")
             }
         }
         bottomEdgeViews.forEachIndexed { index, view ->
             view.alpha = alpha
+            val params = bottomParamsList.getOrNull(index)
+            applySegmentState(view, params, settings, EdgePosition.BOTTOM, index)
             if (view.windowToken == null) {
-                val params = bottomParamsList.getOrNull(index)
-                if (params != null) {
-                    safeAddView(view, params)
-                }
+                if (params != null) safeAddView(view, params)
+            } else if (params != null) {
+                safeUpdateViewLayout(view, params, "刷新底部分段触摸状态")
             }
         }
     }
@@ -203,6 +261,14 @@ class AccessibilityEdgeViewManager(
             onAttachFailed?.invoke(e)
         } catch (e: IllegalStateException) {
             CrashLogManager.logException("AccessibilityEdgeViewManager", "添加边缘触摸视图失败", e)
+        }
+    }
+
+    private fun safeUpdateViewLayout(view: View, params: WindowManager.LayoutParams, what: String) {
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (e: Exception) {
+            CrashLogManager.logException("AccessibilityEdgeViewManager", what + "失败", e)
         }
     }
 
@@ -236,13 +302,8 @@ class AccessibilityEdgeViewManager(
         bottomParamsList.clear()
     }
 
-    private fun applyEdgeBackground(view: View, hideOverlay: Boolean) {
-        view.setBackgroundColor(
-            if (hideOverlay) android.graphics.Color.TRANSPARENT else "#40FF0000".toColorInt()
-        )
-    }
-
     fun updateEdgeViewsLayout(settings: GestureSettingsState) {
+        lastSettings = settings
         updateScreenDimensions()
 
         // 更新左侧边缘视图位置和尺寸
@@ -267,7 +328,7 @@ class AccessibilityEdgeViewManager(
             params.width = leftWidthPx
             params.height = height
             params.y = y
-            applyEdgeBackground(view, settings.hideOverlay)
+            applySegmentState(view, params, settings, EdgePosition.LEFT, index)
             try {
                 windowManager.updateViewLayout(view, params)
             } catch (e: Exception) {
@@ -297,7 +358,7 @@ class AccessibilityEdgeViewManager(
             params.width = rightWidthPx
             params.height = height
             params.y = y
-            applyEdgeBackground(view, settings.hideOverlay)
+            applySegmentState(view, params, settings, EdgePosition.RIGHT, index)
             try {
                 windowManager.updateViewLayout(view, params)
             } catch (e: Exception) {
@@ -327,7 +388,7 @@ class AccessibilityEdgeViewManager(
             params.width = width
             params.height = bottomHeightPx
             params.x = x
-            applyEdgeBackground(view, settings.hideOverlay)
+            applySegmentState(view, params, settings, EdgePosition.BOTTOM, index)
             try {
                 windowManager.updateViewLayout(view, params)
             } catch (e: Exception) {
@@ -343,7 +404,7 @@ class AccessibilityEdgeViewManager(
         return (leftEdgeViews + rightEdgeViews + bottomEdgeViews).firstOrNull { it.isAttachedToWindow }
     }
 
-    // 禁用边缘视图的触摸事件，触摸会穿透到下层窗口
+    // 禁用边缘视图的触摸事件，触摸会穿透到下层窗口（键盘弹出期间整体停用）
     fun disableEdgeViewsTouch() {
         val allViews = leftEdgeViews + rightEdgeViews + bottomEdgeViews
         val allParams = leftParamsList + rightParamsList + bottomParamsList
@@ -360,20 +421,9 @@ class AccessibilityEdgeViewManager(
         }
     }
 
-    // 恢复边缘视图的触摸事件
+    // 【EG-FEATURE】恢复边缘视图的触摸事件：按各段开关重新计算，
+    // 不能直接清除全部 FLAG_NOT_TOUCHABLE，否则键盘收起后会复活已关闭的分段。
     fun enableEdgeViewsTouch() {
-        val allViews = leftEdgeViews + rightEdgeViews + bottomEdgeViews
-        val allParams = leftParamsList + rightParamsList + bottomParamsList
-
-        allViews.forEachIndexed { index, view ->
-            val params = allParams.getOrNull(index) ?: return@forEachIndexed
-            // 移除 FLAG_NOT_TOUCHABLE 恢复触摸检测
-            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-            try {
-                windowManager.updateViewLayout(view, params)
-            } catch (e: Exception) {
-                CrashLogManager.logException("AccessibilityEdgeViewManager", "启用边缘视图触摸失败", e)
-            }
-        }
+        lastSettings?.let { showEdgeViews(it) }
     }
 }

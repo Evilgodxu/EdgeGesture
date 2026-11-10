@@ -53,7 +53,11 @@ fun ShortcutsGrid(
     onLaunchApp: (String, Int) -> Unit,
     onFreeformToggle: (Int, Boolean) -> Unit,
     showTitle: Boolean = true,
-    appRepository: AppRepository = AppRepository.getInstance(LocalContext.current)
+    appRepository: AppRepository = AppRepository.getInstance(LocalContext.current),
+    // 【EG-FEATURE 5.2.2-11】槽位也能放快捷方式：目标 Intent URI 与展示名
+    shortcutUris: List<String?> = emptyList(),
+    shortcutLabels: List<String?> = emptyList(),
+    onLaunchShortcut: (String, Int) -> Unit = { _, _ -> }
 ) {
     // 从缓存仓库获取应用列表，实现图标预加载
     val apps by appRepository.appsFlow.collectAsStateWithLifecycle()
@@ -85,18 +89,22 @@ fun ShortcutsGrid(
                 repeat(4) { col ->
                     val index = row * 4 + col
                     val packageName = shortcuts.getOrNull(index)
+                    val shortcutUri = shortcutUris.getOrNull(index)
                     ShortcutItem(
                         packageName = packageName,
                         appInfo = packageName?.let { iconMap[it] },
+                        shortcutUri = shortcutUri,
+                        shortcutLabel = shortcutLabels.getOrNull(index),
                         isFreeform = freeformFlags.getOrElse(index) { false },
                         onClick = {
-                            if (packageName != null) {
-                                onLaunchApp(packageName, index)
-                            } else {
-                                onShortcutSet(index, null)
+                            when {
+                                shortcutUri != null -> onLaunchShortcut(shortcutUri, index)
+                                packageName != null -> onLaunchApp(packageName, index)
+                                else -> onShortcutSet(index, null)
                             }
                         },
                         onLongClick = {
+                            // 长按任何槽位都回到「放什么」分流对话框，可更换或清除
                             onShortcutSet(index, null)
                         },
                         onFreeformToggle = {
@@ -116,6 +124,8 @@ fun ShortcutsGrid(
 private fun ShortcutItem(
     packageName: String?,
     appInfo: com.edgegesture.evilgodxu.data.app.AppInfo?,
+    shortcutUri: String?,
+    shortcutLabel: String?,
     isFreeform: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -133,7 +143,7 @@ private fun ShortcutItem(
         key1 = packageName,
         key2 = appInfo?.iconPath
     ) {
-        value = if (packageName != null) {
+        value = if (shortcutUri == null && packageName != null) {
             loadShortcutIconBitmap(context, packageName, appInfo?.iconPath)
         } else {
             null
@@ -155,6 +165,7 @@ private fun ShortcutItem(
             .clip(RoundedCornerShape(12.dp))
             .background(
                 when {
+                    shortcutUri != null -> MaterialTheme.colorScheme.primaryContainer
                     packageName != null -> androidx.compose.ui.graphics.Color.Transparent
                     else -> MaterialTheme.colorScheme.surfaceVariant
                 }
@@ -177,14 +188,19 @@ private fun ShortcutItem(
             },
         contentAlignment = Alignment.Center
     ) {
-        if (appIconBitmap != null) {
-            Image(
+        when {
+            // 快捷方式槽位：用展示名首字做标识，与应用图标一眼可分
+            shortcutUri != null -> Text(
+                text = shortcutLabel?.trim()?.take(1)?.ifEmpty { "·" } ?: "·",
+                fontSize = 22.sp,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            appIconBitmap != null -> Image(
                 painter = BitmapPainter(appIconBitmap!!.asImageBitmap()),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize()
             )
-        } else {
-            Icon(
+            else -> Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = stringResource(R.string.expand_panel_add_shortcut_desc),
                 modifier = Modifier.size(28.dp),
@@ -192,8 +208,8 @@ private fun ShortcutItem(
             )
         }
 
-        // 已设置应用的快捷方式右上角显示“小”字开关
-        if (packageName != null) {
+        // 已设置「应用」的槽位右上角显示“小”字开关；快捷方式槽位没有小窗概念
+        if (packageName != null && shortcutUri == null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)

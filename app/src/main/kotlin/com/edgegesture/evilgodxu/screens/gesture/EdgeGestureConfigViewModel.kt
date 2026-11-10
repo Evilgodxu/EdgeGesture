@@ -4,12 +4,14 @@ import android.app.Application
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.edgegesture.evilgodxu.data.gesture.EdgePosition
 import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.gestureSettingsFlow
 import com.edgegesture.evilgodxu.data.gesture.saveBottomEdgeHeight
 import com.edgegesture.evilgodxu.data.gesture.saveBottomEdgeWidthPercent
 import com.edgegesture.evilgodxu.data.gesture.saveEdgeGesture
+import com.edgegesture.evilgodxu.data.gesture.saveSegmentGestureEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveLaunchAppTarget
 import com.edgegesture.evilgodxu.data.gesture.saveLaunchAppFreeform
 import com.edgegesture.evilgodxu.data.gesture.saveLeftEdgeHeightPercent
@@ -82,6 +84,18 @@ class EdgeGestureConfigViewModel(
                 EdgeType.RIGHT -> context.saveRightSegmentCount(count)
                 EdgeType.BOTTOM -> context.saveBottomSegmentCount(count)
             }
+        }
+    }
+
+    // 【EG-FEATURE】保存分段手势开关
+    fun saveSegmentEnabled(edgeType: EdgeType, segment: Int, enabled: Boolean) {
+        val position = when (edgeType) {
+            EdgeType.LEFT -> EdgePosition.LEFT
+            EdgeType.RIGHT -> EdgePosition.RIGHT
+            EdgeType.BOTTOM -> EdgePosition.BOTTOM
+        }
+        viewModelScope.launch {
+            context.saveSegmentGestureEnabled(position, segment - 1, enabled)
         }
     }
 

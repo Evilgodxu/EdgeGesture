@@ -294,4 +294,94 @@
     <string name="update_dialog_open_browser">在浏览器中打开</string>
     <string name="update_toast_up_to_date">已是最新版本</string>
     <string name="update_toast_error">检查更新失败，请稍后重试</string>
+
+
+    <!-- EG-FEATURE 功能层新增（5.3.0 基线重放，不含上游已删功能文案） -->
+    <string name="gesture_swipe_right_long_alt">右滑后长按</string>
+    <string name="gesture_swipe_left_long_alt">左滑后长按</string>
+    <string name="gesture_swipe_up_long_alt">上滑后长按</string>
+    <string name="gesture_swipe_down_long_alt">下滑后长按</string>
+    <string name="gesture_swipe_then_hold_title">先滑动再长按</string>
+    <string name="gesture_swipe_then_hold_desc">关闭：先按住再滑动；开启：先滑到位再按住</string>
+    <string name="gesture_reversal_up_down">上→下 往复</string>
+    <string name="gesture_reversal_down_up">下→上 往复</string>
+    <string name="gesture_reversal_left_right">左→右 往复</string>
+    <string name="gesture_reversal_right_left">右→左 往复</string>
+    <string name="gesture_action_media_play_pause">播放/暂停</string>
+    <string name="gesture_action_notifications">通知栏</string>
+    <string name="gesture_action_quick_settings">快速设置</string>
+    <string name="gesture_action_toggle_split_screen">切换分屏</string>
+    <string name="gesture_action_show_volume_control">音量面板</string>
+    <string name="gesture_action_toggle_auto_rotation">切换自动旋转</string>
+    <string name="gesture_action_camera">相机</string>
+    <string name="gesture_action_input_method_picker">输入法设置</string>
+    <string name="gesture_action_voice_call_volume">来电音量</string>
+    <string name="gesture_action_notification_volume">通知音量</string>
+    <string name="gesture_action_system_volume">系统音量</string>
+    <string name="gesture_action_media_volume">媒体音量</string>
+    <string name="gesture_action_app_info">当前应用信息</string>
+    <string name="gesture_action_shortcut">快捷方式</string>
+    <string name="shortcut_picker_title">选择快捷方式</string>
+    <string name="shortcut_loading">正在读取快捷方式…</string>
+    <string name="shortcut_empty">未找到可用快捷方式</string>
+    <string name="shortcut_unavailable">不可用</string>
+    <string name="shortcut_group_builtin">内置快捷入口</string>
+    <string name="shortcut_group_static">应用快捷方式</string>
+    <string name="shortcut_group_picker">创建快捷方式</string>
+    <string name="shortcut_picker_prefix">创建快捷方式：%1$s</string>
+    <string name="shortcut_builtin_wechat_scan">微信扫一扫</string>
+    <string name="shortcut_builtin_alipay_scan">支付宝扫一扫</string>
+    <string name="shortcut_builtin_alipay_pay">支付宝付款码</string>
+    <string name="shortcut_builtin_camera">相机</string>
+    <string name="shortcut_search_hint">搜索快捷方式（名称 / 应用）</string>
+    <string name="shortcut_search_empty">没有匹配的快捷方式</string>
+    <string name="shortcut_current">当前已选：%1$s</string>
+    <string name="shortcut_group_drawer">峦鸣抽屉</string>
+    <string name="shortcut_drawer_pick">峦鸣抽屉 · 选择指定抽屉…</string>
+    <string name="shortcut_drawer_dialer">峦鸣抽屉 · APP Dialer</string>
+    <string name="shortcut_drawer_saved_prefix">峦鸣抽屉 · %1$s</string>
+    <string name="expand_panel_slot_choice_title">添加到槽位</string>
+    <string name="expand_panel_slot_choose_app">选择应用</string>
+    <string name="expand_panel_slot_choose_shortcut">选择快捷方式</string>
+    <string name="expand_panel_slot_clear">清除此槽位</string>
+    <string name="expand_panel_shortcut_picker_title">选择快捷方式</string>
+    <string name="expand_panel_shortcut_picker_hint">面板内可直接选应用快捷方式与峦鸣抽屉；需要「选择指定抽屉」请到设置页添加</string>
+    <string name="feature_segment_switch_title">启用本分段手势</string>
+    <string name="feature_segment_switch_desc">默认关闭；开启后本分段的滑动、长按与点击手势才会生效</string>
+    <string name="feature_segment_disabled_hint">本分段手势未启用，请先在上方打开开关</string>
+    <string name="feature_vibration_mode_system">随系统设置</string>
+    <string name="feature_vibration_mode_custom">自定义强度</string>
+    <string name="feature_vibration_system_desc">使用系统预设触感，跟随系统震动与触感强度设置</string>
+    <string name="feature_vibration_custom_desc">按滑块设定强度震动，松手即试振；不支持振幅控制的机型改用震动时长表达强弱</string>
+    <string name="feature_vibration_strength">震动强度 %1$d / 255</string>
+    <string name="feature_panel_position_title">显示位置</string>
+    <string name="feature_panel_position_desc">选择扩展面板在屏幕上出现的位置</string>
+    <string name="feature_panel_offset">距边缘偏移 %1$d dp</string>
+    <string name="feature_animation_title">弹出动画</string>
+    <string name="feature_animation_desc">三档动作一致（抽屉式滑入 + 缩放 + 渐显），只是时长不同：极速 150ms、常速 280ms、优雅 420ms</string>
+    <string name="feature_animation_fast">极速</string>
+    <string name="feature_animation_normal">常速</string>
+    <string name="feature_animation_elegant">优雅</string>
+    <string name="feature_threshold_card_title">行为参数</string>
+    <string name="feature_swipe_threshold_title">滑动阈值</string>
+    <string name="feature_double_tap_timeout_title">双击时间</string>
+    <string name="feature_hold_timeout_title">按住超时</string>
+    <string name="feature_trigger_on_threshold_title">越阈值即触发</string>
+    <string name="feature_trigger_on_threshold_desc">手指越过阈值且方向稳定时立即执行，不等松手；配了往复或长按滑动的方向不由此开关提前派发，改由按住超时执行</string>
+    <string name="feature_threshold_note">默认值与旧版硬编码一致（80 px / 300 ms / 200 ms）。滑块松手后才保存并即时生效；同段配了双击时，单击仍需等双击窗口。按住超时到点即执行纯长按，无需松手；两种长按顺序都由超时驱动：默认「先按住再滑动」时，超时确认长按成立，随后滑动到位立即执行长按滑动；开启「先滑动再长按」时，从滑到位且方向确认那一刻起算超时，手指后续微动不再重新计时，到点即执行长按滑动。若同段既配纯长按又配长按滑动，超时优先执行纯长按，需用组合手势请把纯长按留空。</string>
+    <string-array name="feature_panel_position_labels">
+        <item>左上</item>
+        <item>顶部</item>
+        <item>右上</item>
+        <item>左侧</item>
+        <item>居中</item>
+        <item>右侧</item>
+        <item>左下</item>
+        <item>底部</item>
+        <item>右下</item>
+    </string-array>
+    <!-- 【EG-FEATURE 5.3.0-24】系统快速设置磁贴（label 复用 app_name） -->
+    <string name="qs_tile_subtitle_need_permission">点此开启无障碍</string>
+    <string name="qs_tile_subtitle_on">手势已启用</string>
+    <string name="qs_tile_subtitle_off">手势已停用</string>
 </resources>

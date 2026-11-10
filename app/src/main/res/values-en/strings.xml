@@ -294,4 +294,94 @@
     <string name="update_dialog_open_browser">Open in browser</string>
     <string name="update_toast_up_to_date">You are up to date</string>
     <string name="update_toast_error">Update check failed, please try again later</string>
+
+
+    <!-- EG-FEATURE 功能层新增（5.3.0 基线重放，不含上游已删功能文案） -->
+    <string name="gesture_swipe_right_long_alt">Swipe right then hold</string>
+    <string name="gesture_swipe_left_long_alt">Swipe left then hold</string>
+    <string name="gesture_swipe_up_long_alt">Swipe up then hold</string>
+    <string name="gesture_swipe_down_long_alt">Swipe down then hold</string>
+    <string name="gesture_swipe_then_hold_title">Swipe first, then hold</string>
+    <string name="gesture_swipe_then_hold_desc">Off: hold first then swipe. On: swipe first then hold; the timer starts as soon as the direction is clear</string>
+    <string name="gesture_reversal_up_down">Up then down</string>
+    <string name="gesture_reversal_down_up">Down then up</string>
+    <string name="gesture_reversal_left_right">Left then right</string>
+    <string name="gesture_reversal_right_left">Right then left</string>
+    <string name="gesture_action_media_play_pause">Play/Pause</string>
+    <string name="gesture_action_notifications">Notifications</string>
+    <string name="gesture_action_quick_settings">Quick settings</string>
+    <string name="gesture_action_toggle_split_screen">Split screen</string>
+    <string name="gesture_action_show_volume_control">Volume panel</string>
+    <string name="gesture_action_toggle_auto_rotation">Toggle auto-rotate</string>
+    <string name="gesture_action_camera">Camera</string>
+    <string name="gesture_action_input_method_picker">Input method picker</string>
+    <string name="gesture_action_voice_call_volume">Call volume</string>
+    <string name="gesture_action_notification_volume">Notification volume</string>
+    <string name="gesture_action_system_volume">System volume</string>
+    <string name="gesture_action_media_volume">Media volume</string>
+    <string name="gesture_action_app_info">Current app info</string>
+    <string name="gesture_action_shortcut">Shortcut</string>
+    <string name="shortcut_picker_title">Choose a shortcut</string>
+    <string name="shortcut_loading">Loading shortcuts…</string>
+    <string name="shortcut_empty">No shortcuts available</string>
+    <string name="shortcut_unavailable">Unavailable</string>
+    <string name="shortcut_group_builtin">Built-in entries</string>
+    <string name="shortcut_group_static">App shortcuts</string>
+    <string name="shortcut_group_picker">Create shortcut</string>
+    <string name="shortcut_picker_prefix">Create shortcut: %1$s</string>
+    <string name="shortcut_builtin_wechat_scan">WeChat scan</string>
+    <string name="shortcut_builtin_alipay_scan">Alipay scan</string>
+    <string name="shortcut_builtin_alipay_pay">Alipay payment code</string>
+    <string name="shortcut_builtin_camera">Camera</string>
+    <string name="shortcut_search_hint">Search shortcuts (name / app)</string>
+    <string name="shortcut_search_empty">No matching shortcuts</string>
+    <string name="shortcut_current">Selected: %1$s</string>
+    <string name="shortcut_group_drawer">LuanMing Drawer</string>
+    <string name="shortcut_drawer_pick">LuanMing Drawer - Pick a collection...</string>
+    <string name="shortcut_drawer_dialer">LuanMing Drawer - APP Dialer</string>
+    <string name="shortcut_drawer_saved_prefix">LuanMing Drawer - %1$s</string>
+    <string name="expand_panel_slot_choice_title">Add to slot</string>
+    <string name="expand_panel_slot_choose_app">Choose an app</string>
+    <string name="expand_panel_slot_choose_shortcut">Choose a shortcut</string>
+    <string name="expand_panel_slot_clear">Clear this slot</string>
+    <string name="expand_panel_shortcut_picker_title">Choose a shortcut</string>
+    <string name="expand_panel_shortcut_picker_hint">App shortcuts and LuanMing Drawer collections are available here; use the settings page to pick a specific collection</string>
+    <string name="feature_segment_switch_title">Enable gestures for this segment</string>
+    <string name="feature_segment_switch_desc">Off by default; swipe, long-press and tap gestures work only when enabled</string>
+    <string name="feature_segment_disabled_hint">Gestures are disabled for this segment; turn on the switch above</string>
+    <string name="feature_vibration_mode_system">Follow system</string>
+    <string name="feature_vibration_mode_custom">Custom strength</string>
+    <string name="feature_vibration_system_desc">Use the system preset tick, following system vibration and haptic intensity</string>
+    <string name="feature_vibration_custom_desc">Vibrate at the slider strength and preview on release; on devices without amplitude control, strength is expressed by duration</string>
+    <string name="feature_vibration_strength">Strength %1$d / 255</string>
+    <string name="feature_panel_position_title">Display position</string>
+    <string name="feature_panel_position_desc">Choose where the expand panel appears on screen</string>
+    <string name="feature_panel_offset">Edge offset %1$d dp</string>
+    <string name="feature_animation_title">Panel animation</string>
+    <string name="feature_animation_desc">All three options share the same drawer-style slide, scale and fade; only the duration changes: Fast 150 ms, Normal 280 ms, Elegant 420 ms</string>
+    <string name="feature_animation_fast">Fast</string>
+    <string name="feature_animation_normal">Normal</string>
+    <string name="feature_animation_elegant">Elegant</string>
+    <string name="feature_threshold_card_title">Behavior</string>
+    <string name="feature_swipe_threshold_title">Swipe threshold</string>
+    <string name="feature_double_tap_timeout_title">Double-tap timeout</string>
+    <string name="feature_hold_timeout_title">Hold timeout</string>
+    <string name="feature_trigger_on_threshold_title">Trigger on threshold</string>
+    <string name="feature_trigger_on_threshold_desc">Fire as soon as the finger crosses the threshold with a stable direction, without waiting for lift. Directions bound to reversal or long-press swipes are not fired by this switch; they are driven by the hold timeout.</string>
+    <string name="feature_threshold_note">Defaults match the old hardcoded values (80 px / 300 ms / 200 ms). Sliders save on release and apply immediately. A single tap still waits for the double-tap window when a double tap is configured. The hold timeout fires the long-press action as soon as it expires, without waiting for lift. Both ordering modes are driven by the timeout: with the default Hold first, then swipe, the timeout confirms the hold and the following swipe fires the long-press swipe immediately; with Swipe first, then hold enabled, the timeout starts once the swipe reaches its threshold with a clear direction; later finger movement no longer restarts it, and the long-press swipe fires when it expires. If both a long press and a long-press swipe are configured on the same segment, the long press wins on timeout; leave the long-press slot empty for combined gestures.</string>
+    <string-array name="feature_panel_position_labels">
+        <item>Top left</item>
+        <item>Top</item>
+        <item>Top right</item>
+        <item>Left</item>
+        <item>Center</item>
+        <item>Right</item>
+        <item>Bottom left</item>
+        <item>Bottom</item>
+        <item>Bottom right</item>
+    </string-array>
+    <!-- EG-FEATURE 5.3.0-24: Quick Settings tile (label reuses app_name) -->
+    <string name="qs_tile_subtitle_need_permission">Tap to enable accessibility</string>
+    <string name="qs_tile_subtitle_on">Gestures on</string>
+    <string name="qs_tile_subtitle_off">Gestures off</string>
 </resources>

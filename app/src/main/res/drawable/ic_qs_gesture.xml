@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 【EG-FEATURE 5.3.0-24】Quick Settings 磁贴图标。
+     官方要求：纯白、透明底、24x24dp VectorDrawable（系统按磁贴状态自行 tint）。
+     图形语义：左右两条边缘触发区 + 中间一道斜向右上的滑动箭头。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 左 / 右边缘触发区 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M3.5,5 L3.5,19"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M20.5,5 L20.5,19"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+
+    <!-- 斜向滑动轨迹 + 箭头折角 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M7.5,16 L15.5,8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M10.5,8 L15.5,8 L15.5,13"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+</vector>

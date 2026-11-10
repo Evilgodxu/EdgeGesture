@@ -1,0 +1,11 @@
+EdgeGesture WeChat-Safe Build
+=============================
+upstream_commit : 0ee073de53f71a4c17049e51a1ad133d7a452790
+upstream_version: 5.3.0
+template_version: 4
+applied_at      : 2026-11-08T12:49:34
+steps_applied   : 23
+steps_skipped   : 1
+iron_rule       : 绝不因本应用被微信风控或禁号。微信/QQ/企业微信前台时不读控件树、不截图、不注入手势、不执行截图/强杀类动作；审计只记跳过次数，不记任何界面内容。
+license         : AGPL-3.0-or-later (see NOTICE.txt)
+next            : python verify_wechat_safe.py --src <same dir>

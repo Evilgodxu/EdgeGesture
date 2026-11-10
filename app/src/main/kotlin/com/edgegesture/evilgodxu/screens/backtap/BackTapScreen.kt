@@ -292,6 +292,7 @@ fun BackTapScreen(
             currentAction = settings.backTapAction,
             currentRemindMinutes = settings.remindMinutes[GestureSettingsKeys.BACK_TAP_ACTION.name]
                 ?: GestureSettingsKeys.DEFAULT_REMIND_MINUTES,
+            shortcutSlotKey = GestureSettingsKeys.BACK_TAP_ACTION.name,
             onDismiss = { showActionDialog = false },
             onActionSelected = { action ->
                 if (action == GestureAction.LAUNCH_APP) {
@@ -338,7 +339,15 @@ private fun resolveBackTapActionName(
     } else {
         null
     }
-    return appName ?: getActionDisplayName(settings.backTapAction)
+    // 【EG-FEATURE 5.2.2-10】快捷方式按槽位显示目标名
+    val shortcutName = if (settings.backTapAction == GestureAction.SHORTCUT) {
+        settings.shortcutLabels[GestureSettingsKeys.BACK_TAP_ACTION.name]
+            ?: settings.legacyShortcutLabel
+    } else {
+        null
+    }
+    val base = getActionDisplayName(settings.backTapAction)
+    return appName ?: shortcutName?.let { "$base · $it" } ?: base
 }
 
 @Composable

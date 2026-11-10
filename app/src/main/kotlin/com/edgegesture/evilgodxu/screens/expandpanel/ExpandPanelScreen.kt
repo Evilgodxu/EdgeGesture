@@ -1,5 +1,14 @@
 package com.edgegesture.evilgodxu.screens.expandpanel
 
+import com.edgegesture.evilgodxu.data.gesture.ExpandPanelLabelKeys
+import com.edgegesture.evilgodxu.data.gesture.ExpandPanelPosition
+import com.edgegesture.evilgodxu.data.gesture.ExpandPanelTargetKeys
+import com.edgegesture.evilgodxu.data.gesture.resolvedPanelAnimationSpeed
+import com.edgegesture.evilgodxu.data.gesture.resolvedPanelPosition
+import com.edgegesture.evilgodxu.screens.gesture.components.ExpandPanelAnimationCard
+import com.edgegesture.evilgodxu.screens.gesture.components.ExpandPanelPositionCard
+import com.edgegesture.evilgodxu.screens.gesture.components.ShortcutSelectionDialog
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edgegesture.evilgodxu.R
 import com.edgegesture.evilgodxu.screens.gesture.service.expandpanel.AppPickerScreen
+import com.edgegesture.evilgodxu.screens.gesture.service.expandpanel.ExpandPanelSlotChoiceDialog
 import com.edgegesture.evilgodxu.screens.gesture.service.expandpanel.ShortcutsGrid
 import com.edgegesture.evilgodxu.screens.gesture.service.expandpanel.VerticalSlidersSection
 import com.edgegesture.evilgodxu.screens.gesture.service.FreeformAppLauncher
@@ -51,8 +61,11 @@ fun ExpandPanelScreen(
     val context = LocalContext.current
     val freeformAppLauncher = remember(context) { FreeformAppLauncher(context) }
     val shortcutsState by viewModel.shortcuts.collectAsStateWithLifecycle()
+    val panelSettings by viewModel.settings.collectAsStateWithLifecycle()
 
     var showAppPicker by remember { mutableStateOf(false) }
+    var showSlotChoice by remember { mutableStateOf(false) }
+    var showShortcutPicker by remember { mutableStateOf(false) }
     var selectedIndex by remember { mutableIntStateOf(-1) }
 
     Scaffold(
@@ -89,6 +102,46 @@ fun ExpandPanelScreen(
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
+            // 【EG-FEATURE】扩展面板显示位置
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    ExpandPanelPositionCard(
+                        position = panelSettings?.resolvedPanelPosition()
+                            ?: ExpandPanelPosition.BOTTOM_CENTER,
+                        offsetDp = panelSettings?.expandPanelOffsetDp ?: 0,
+                        onPositionChange = viewModel::savePanelPosition,
+                        onOffsetChange = viewModel::savePanelOffset
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 【EG-FEATURE 5.2.2-11】弹出动画时长：极速 / 常速 / 优雅
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    ExpandPanelAnimationCard(
+                        speed = panelSettings?.resolvedPanelAnimationSpeed()
+                            ?: com.edgegesture.evilgodxu.data.gesture.ExpandPanelAnimationSpeed.NORMAL,
+                        onSpeedChange = viewModel::saveAnimationSpeed
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // 系统控制卡片标题
             Text(
                 text = stringResource(R.string.expand_panel_controls_title),
@@ -115,7 +168,7 @@ fun ExpandPanelScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 快捷方式卡片标题
+            // 槽位卡片标题
             Text(
                 text = stringResource(R.string.expand_panel_shortcuts_title),
                 style = MaterialTheme.typography.labelSmall.copy(
@@ -126,7 +179,7 @@ fun ExpandPanelScreen(
                 modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
             )
 
-            // 快捷方式卡片
+            // 槽位卡片：应用与快捷方式共用 8 个格子
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -140,21 +193,27 @@ fun ExpandPanelScreen(
                         ShortcutsGrid(
                             shortcuts = state.shortcuts,
                             freeformFlags = state.freeformFlags,
+                            shortcutUris = state.shortcutUris,
+                            shortcutLabels = state.shortcutLabels,
                             showTitle = false,
                             onShortcutSet = { index, packageName ->
                                 if (packageName == null) {
-                                    // 空槽位点击 或 长按已有快捷方式 → 打开应用选择器
+                                    // 空槽位点击 或 长按已有槽位 → 先选「放什么」
                                     selectedIndex = index
-                                    showAppPicker = true
+                                    showSlotChoice = true
                                 } else {
                                     // 直接传入包名保存（来自外部恢复等场景）
                                     viewModel.saveShortcut(index, packageName)
                                 }
                             },
-                            onLaunchApp = { packageName, index ->
-                                // 设置页点击已有快捷方式 → 打开应用选择器供用户更换
+                            onLaunchApp = { _, index ->
+                                // 设置页点击已有槽位 → 打开分流对话框供用户更换
                                 selectedIndex = index
-                                showAppPicker = true
+                                showSlotChoice = true
+                            },
+                            onLaunchShortcut = { _, index ->
+                                selectedIndex = index
+                                showSlotChoice = true
                             },
                             onFreeformToggle = { index, enabled ->
                                 viewModel.saveShortcutFreeform(index, enabled)
@@ -166,6 +225,32 @@ fun ExpandPanelScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
         }
+    }
+
+    // 【EG-FEATURE 5.2.2-11】槽位分流：选应用 / 选快捷方式 / 清除
+    if (showSlotChoice && selectedIndex >= 0) {
+        ExpandPanelSlotChoiceDialog(
+            occupied = shortcutsState?.shortcuts?.getOrNull(selectedIndex) != null ||
+                shortcutsState?.shortcutUris?.getOrNull(selectedIndex) != null,
+            onChooseApp = {
+                showSlotChoice = false
+                showAppPicker = true
+            },
+            onChooseShortcut = {
+                showSlotChoice = false
+                showShortcutPicker = true
+            },
+            onClear = {
+                val index = selectedIndex
+                viewModel.clearSlot(index)
+                showSlotChoice = false
+                selectedIndex = -1
+            },
+            onDismiss = {
+                showSlotChoice = false
+                selectedIndex = -1
+            }
+        )
     }
 
     // 应用选择器对话框
@@ -203,5 +288,26 @@ fun ExpandPanelScreen(
             },
             confirmButton = {}
         )
+    }
+
+    // 【EG-FEATURE 5.2.2-11】快捷方式选择器（Activity 环境，可用抽屉 picker）
+    if (showShortcutPicker && selectedIndex >= 0) {
+        val targetKey = ExpandPanelTargetKeys.forSlot(selectedIndex)
+        val labelKey = ExpandPanelLabelKeys.forSlot(selectedIndex)
+        if (targetKey != null && labelKey != null) {
+            ShortcutSelectionDialog(
+                slotKey = "expand_panel_slot_${selectedIndex + 1}",
+                selectionKeys = targetKey to labelKey,
+                includeBuiltin = false,
+                onDismiss = {
+                    showShortcutPicker = false
+                    selectedIndex = -1
+                },
+                onConfirmed = {
+                    showShortcutPicker = false
+                    selectedIndex = -1
+                }
+            )
+        }
     }
 }

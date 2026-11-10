@@ -20,6 +20,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.edgegesture.evilgodxu.data.gesture.ExpandPanelAnimationSpeed
+import com.edgegesture.evilgodxu.data.gesture.ExpandPanelPosition
 import com.edgegesture.evilgodxu.data.gesture.ExpandPanelShortcutsState
 import com.edgegesture.evilgodxu.log.CrashLogManager
 import com.edgegesture.evilgodxu.screens.settings.ThemeMode
@@ -34,7 +36,12 @@ class ExpandPanelViewManager(
     private val onFreeformToggle: (Int, Boolean) -> Unit,
     private val onDismiss: () -> Unit,
     private val permissionCallback: ExpandPanelPermissionCallback? = null,
-    private val onShowFailed: ((WindowManager.BadTokenException) -> Unit)? = null
+    private val onShowFailed: ((WindowManager.BadTokenException) -> Unit)? = null,
+    // 【EG-FEATURE】扩展面板显示位置与距边缘偏移
+    private val panelPosition: ExpandPanelPosition = ExpandPanelPosition.BOTTOM_CENTER,
+    private val panelOffsetDp: Int = 0,
+    // 【EG-FEATURE 5.2.2-11】弹出 / 收起动画时长档位
+    private val panelAnimationSpeed: ExpandPanelAnimationSpeed = ExpandPanelAnimationSpeed.NORMAL
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var composeView: ComposeView? = null
@@ -101,7 +108,10 @@ class ExpandPanelViewManager(
                     onShortcutSet = onShortcutSet,
                     onFreeformToggle = onFreeformToggle,
                     onDismiss = { dismiss() },
-                    onDismissAnimationEnd = { dismiss() }
+                    onDismissAnimationEnd = { dismiss() },
+                    position = panelPosition,
+                    offsetDp = panelOffsetDp,
+                    animationSpeed = panelAnimationSpeed
                 )
             }
         }

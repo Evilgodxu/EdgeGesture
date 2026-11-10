@@ -60,10 +60,8 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 # Shizuku
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version = "13.1.5" }
-shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version = "13.1.5" }
 
 # Hidden API Bypass
-hidden-api-bypass = { group = "org.lsposed.hiddenapibypass", name = "hiddenapibypass", version.ref = "hiddenApiBypass" }
 
 # 应用更新网络请求
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

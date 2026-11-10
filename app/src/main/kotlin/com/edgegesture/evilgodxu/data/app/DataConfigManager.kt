@@ -26,14 +26,23 @@ object DataConfigManager {
         "hide_from_recents",
         "avoid_keyboard_overlap",
         "vibration_enabled",
-        "double_swipe_enabled"
+        "double_swipe_enabled",
+        // 【EG-FEATURE 5.2.2-13】长按与滑动顺序总开关
+        "swipe_then_hold",
+        // 【EG-FEATURE 5.2.2-16】4 个行为参数全局键不匹配导出正则，必须显式枚举
+        "swipe_threshold_px",
+        "double_tap_timeout_ms",
+        "hold_timeout_ms",
+        "trigger_on_threshold"
     )
     // 匹配 gestureDataStore 中属于导出范围的键名：
     // - 边缘手势：left/right/bottom 开头，可带段号，后接 _swipe_ 或 _tap/_double_tap/_long_press
     // - 背面双击：back_tap_ 开头
     // - 触发区尺寸：left/right/bottom 的 edge_ 或 segment_count
+    // - 【EG-FEATURE 功能层】分段开关 / 震动模式与强度 / 扩展面板（位置、偏移、动画
+    //   时长、8 个槽位的应用包名与快捷方式目标）/ 快捷方式目录
     private val GESTURE_EXPORT_PATTERN = Regex(
-        "^(left|right|bottom)(_\\d)?_(swipe_|tap|double_tap|long_press)|^back_tap_|^(left|right|bottom)_(edge_|segment_count)"
+        "^(left|right|bottom)(_\\d)?_(swipe_|tap|double_tap|long_press)|^back_tap_|^(left|right|bottom)_(edge_|segment_count)|^segment_enabled_|^vibration_(mode|strength)|^expand_panel_|^shortcut_"
     )
 
     private fun isGestureExportKey(name: String): Boolean =

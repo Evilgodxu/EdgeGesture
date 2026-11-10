@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -110,6 +111,28 @@ object GestureSettingsKeys {
     val BOTTOM_3_SWIPE_RIGHT = stringPreferencesKey("bottom_3_swipe_right")
     val BOTTOM_3_SWIPE_RIGHT_LONG = stringPreferencesKey("bottom_3_swipe_right_long")
 
+    // 【EG-FEATURE 5.2.2-12】往复滑动手势：每边每段 2 个槽位，共 18 个键。
+    // 左/右边缘 = 上→下 / 下→上；底边 = 左→右 / 右→左。
+    // 键名沿用 <edge>[_段号]_swipe_ 前缀，DataConfigManager 导出白名单天然覆盖，无需改动。
+    val LEFT_SWIPE_REVERSAL_FIRST = stringPreferencesKey("left_swipe_reversal_first")
+    val LEFT_SWIPE_REVERSAL_SECOND = stringPreferencesKey("left_swipe_reversal_second")
+    val LEFT_2_SWIPE_REVERSAL_FIRST = stringPreferencesKey("left_2_swipe_reversal_first")
+    val LEFT_2_SWIPE_REVERSAL_SECOND = stringPreferencesKey("left_2_swipe_reversal_second")
+    val LEFT_3_SWIPE_REVERSAL_FIRST = stringPreferencesKey("left_3_swipe_reversal_first")
+    val LEFT_3_SWIPE_REVERSAL_SECOND = stringPreferencesKey("left_3_swipe_reversal_second")
+    val RIGHT_SWIPE_REVERSAL_FIRST = stringPreferencesKey("right_swipe_reversal_first")
+    val RIGHT_SWIPE_REVERSAL_SECOND = stringPreferencesKey("right_swipe_reversal_second")
+    val RIGHT_2_SWIPE_REVERSAL_FIRST = stringPreferencesKey("right_2_swipe_reversal_first")
+    val RIGHT_2_SWIPE_REVERSAL_SECOND = stringPreferencesKey("right_2_swipe_reversal_second")
+    val RIGHT_3_SWIPE_REVERSAL_FIRST = stringPreferencesKey("right_3_swipe_reversal_first")
+    val RIGHT_3_SWIPE_REVERSAL_SECOND = stringPreferencesKey("right_3_swipe_reversal_second")
+    val BOTTOM_SWIPE_REVERSAL_FIRST = stringPreferencesKey("bottom_swipe_reversal_first")
+    val BOTTOM_SWIPE_REVERSAL_SECOND = stringPreferencesKey("bottom_swipe_reversal_second")
+    val BOTTOM_2_SWIPE_REVERSAL_FIRST = stringPreferencesKey("bottom_2_swipe_reversal_first")
+    val BOTTOM_2_SWIPE_REVERSAL_SECOND = stringPreferencesKey("bottom_2_swipe_reversal_second")
+    val BOTTOM_3_SWIPE_REVERSAL_FIRST = stringPreferencesKey("bottom_3_swipe_reversal_first")
+    val BOTTOM_3_SWIPE_REVERSAL_SECOND = stringPreferencesKey("bottom_3_swipe_reversal_second")
+
     // 点击类手势设置（第1段）：单击、双击、长按（不滑动）
     val LEFT_TAP = stringPreferencesKey("left_tap")
     val LEFT_DOUBLE_TAP = stringPreferencesKey("left_double_tap")
@@ -155,6 +178,65 @@ object GestureSettingsKeys {
     val BLACKLIST_INITIALIZED = booleanPreferencesKey("blacklist_initialized")
     val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
     val DOUBLE_SWIPE_ENABLED = booleanPreferencesKey("double_swipe_enabled")
+    // 【EG-FEATURE 5.2.2-13】长按与滑动的先后次序总开关（全局）：
+    // false = 先长按后滑动（默认，兼容旧习惯）；true = 先滑动再长按
+    val SWIPE_THEN_HOLD = booleanPreferencesKey("swipe_then_hold")
+    // 【EG-FEATURE 5.2.2-16】行为参数：滑动阈值 / 双击时间 / 按住超时 / 越阈值即触发
+    val SWIPE_THRESHOLD_PX = intPreferencesKey("swipe_threshold_px")
+    val DOUBLE_TAP_TIMEOUT_MS = intPreferencesKey("double_tap_timeout_ms")
+    val HOLD_TIMEOUT_MS = intPreferencesKey("hold_timeout_ms")
+    val TRIGGER_ON_THRESHOLD = booleanPreferencesKey("trigger_on_threshold")
+    // 【EG-FEATURE 功能层】新增设置键
+    val VIBRATION_MODE = stringPreferencesKey("vibration_mode")
+    val VIBRATION_STRENGTH = intPreferencesKey("vibration_strength")
+    val EXPAND_PANEL_POSITION = stringPreferencesKey("expand_panel_position")
+    val EXPAND_PANEL_OFFSET_DP = intPreferencesKey("expand_panel_offset_dp")
+    // 【EG-FEATURE 5.2.2-11】扩展面板弹出动画时长档位（fast / normal / elegant）
+    val EXPAND_PANEL_ANIMATION_SPEED = stringPreferencesKey("expand_panel_animation_speed")
+    // 【EG-FEATURE 功能层】通用快捷方式：目标 Intent URI 与展示名
+    val SHORTCUT_INTENT_URI = stringPreferencesKey("shortcut_intent_uri")
+    val SHORTCUT_LABEL = stringPreferencesKey("shortcut_label")
+    // 【EG-FEATURE 功能层】峦鸣抽屉选择器返回过的抽屉，按 label\turi 逐行保存，便于搜索复用
+    val SHORTCUT_SAVED_ENTRIES = stringPreferencesKey("shortcut_saved_entries")
+    // 【EG-FEATURE 5.2.2-10】SHORTCUT 目标改按手势槽位独立保存：
+    // 键名 = 动作键名 + 后缀。上面两个全局键仅作旧配置回落，新版本不再写入。
+    const val SHORTCUT_TARGET_SUFFIX = "__shortcut_target"
+    const val SHORTCUT_LABEL_SUFFIX = "__shortcut_label"
+
+    fun shortcutTargetKey(slotKey: String): Preferences.Key<String> =
+        stringPreferencesKey(slotKey + SHORTCUT_TARGET_SUFFIX)
+
+    fun shortcutLabelKey(slotKey: String): Preferences.Key<String> =
+        stringPreferencesKey(slotKey + SHORTCUT_LABEL_SUFFIX)
+
+    // 分段手势开关：每个边缘 3 段共 9 个键，未写入即默认关闭
+    private val SEGMENT_ENABLED_KEYS: Map<EdgePosition, List<Preferences.Key<Boolean>>> = mapOf(
+        EdgePosition.LEFT to listOf(
+            booleanPreferencesKey("segment_enabled_left_1"),
+            booleanPreferencesKey("segment_enabled_left_2"),
+            booleanPreferencesKey("segment_enabled_left_3")
+        ),
+        EdgePosition.RIGHT to listOf(
+            booleanPreferencesKey("segment_enabled_right_1"),
+            booleanPreferencesKey("segment_enabled_right_2"),
+            booleanPreferencesKey("segment_enabled_right_3")
+        ),
+        EdgePosition.BOTTOM to listOf(
+            booleanPreferencesKey("segment_enabled_bottom_1"),
+            booleanPreferencesKey("segment_enabled_bottom_2"),
+            booleanPreferencesKey("segment_enabled_bottom_3")
+        )
+    )
+
+    fun segmentKey(position: EdgePosition, segmentIndex: Int): Preferences.Key<Boolean> =
+        SEGMENT_ENABLED_KEYS.getValue(position)[segmentIndex.coerceIn(0, 2)]
+
+    fun readSegmentEnabled(prefs: Preferences): Set<String> =
+        SEGMENT_ENABLED_KEYS.flatMap { (position, keys) ->
+            keys.mapIndexedNotNull { index, key ->
+                if (prefs[key] == true) segmentId(position, index) else null
+            }
+        }.toSet()
 
     // 启动应用动作的目标包名存储键后缀，实际键名为「动作键名 + 后缀」
     const val LAUNCH_APP_TARGET_SUFFIX = "__launch_app_target"
@@ -168,28 +250,30 @@ object GestureSettingsKeys {
     // 定时提醒的默认分钟数
     const val DEFAULT_REMIND_MINUTES = 5
 
-    // 手势动作存储键的唯一来源：按「边缘 + 分段(0..2) + 槽位(0..8)」解析
-    // 槽位顺序与配置页列表一致：左/右边缘为 主方向短滑/长按、次方向短滑/长按、第三方向短滑/长按，末尾为单击/双击/长按；底部边缘为上滑、左滑、右滑各短滑/长按，末尾同上
+    // 手势动作存储键的唯一来源：按「边缘 + 分段(0..2) + 槽位(0..10)」解析
+    // 槽位顺序与配置页列表一致：左/右边缘为 主方向短滑/长按、次方向短滑/长按、第三方向短滑/长按；
+    // 底部边缘为上滑、左滑、右滑各短滑/长按；
+    // 【EG-FEATURE 5.2.2-12】随后 6/7 为往复滑动，末尾 8/9/10 为单击/双击/长按。
     private val EDGE_KEYS: Map<EdgePosition, List<List<Preferences.Key<String>>>> = mapOf(
         EdgePosition.LEFT to listOf(
-            listOf(LEFT_SWIPE_RIGHT, LEFT_SWIPE_RIGHT_LONG, LEFT_SWIPE_UP, LEFT_SWIPE_UP_LONG, LEFT_SWIPE_DOWN, LEFT_SWIPE_DOWN_LONG, LEFT_TAP, LEFT_DOUBLE_TAP, LEFT_LONG_PRESS),
-            listOf(LEFT_2_SWIPE_RIGHT, LEFT_2_SWIPE_RIGHT_LONG, LEFT_2_SWIPE_UP, LEFT_2_SWIPE_UP_LONG, LEFT_2_SWIPE_DOWN, LEFT_2_SWIPE_DOWN_LONG, LEFT_2_TAP, LEFT_2_DOUBLE_TAP, LEFT_2_LONG_PRESS),
-            listOf(LEFT_3_SWIPE_RIGHT, LEFT_3_SWIPE_RIGHT_LONG, LEFT_3_SWIPE_UP, LEFT_3_SWIPE_UP_LONG, LEFT_3_SWIPE_DOWN, LEFT_3_SWIPE_DOWN_LONG, LEFT_3_TAP, LEFT_3_DOUBLE_TAP, LEFT_3_LONG_PRESS)
+            listOf(LEFT_SWIPE_RIGHT, LEFT_SWIPE_RIGHT_LONG, LEFT_SWIPE_UP, LEFT_SWIPE_UP_LONG, LEFT_SWIPE_DOWN, LEFT_SWIPE_DOWN_LONG, LEFT_SWIPE_REVERSAL_FIRST, LEFT_SWIPE_REVERSAL_SECOND, LEFT_TAP, LEFT_DOUBLE_TAP, LEFT_LONG_PRESS),
+            listOf(LEFT_2_SWIPE_RIGHT, LEFT_2_SWIPE_RIGHT_LONG, LEFT_2_SWIPE_UP, LEFT_2_SWIPE_UP_LONG, LEFT_2_SWIPE_DOWN, LEFT_2_SWIPE_DOWN_LONG, LEFT_2_SWIPE_REVERSAL_FIRST, LEFT_2_SWIPE_REVERSAL_SECOND, LEFT_2_TAP, LEFT_2_DOUBLE_TAP, LEFT_2_LONG_PRESS),
+            listOf(LEFT_3_SWIPE_RIGHT, LEFT_3_SWIPE_RIGHT_LONG, LEFT_3_SWIPE_UP, LEFT_3_SWIPE_UP_LONG, LEFT_3_SWIPE_DOWN, LEFT_3_SWIPE_DOWN_LONG, LEFT_3_SWIPE_REVERSAL_FIRST, LEFT_3_SWIPE_REVERSAL_SECOND, LEFT_3_TAP, LEFT_3_DOUBLE_TAP, LEFT_3_LONG_PRESS)
         ),
         EdgePosition.RIGHT to listOf(
-            listOf(RIGHT_SWIPE_LEFT, RIGHT_SWIPE_LEFT_LONG, RIGHT_SWIPE_UP, RIGHT_SWIPE_UP_LONG, RIGHT_SWIPE_DOWN, RIGHT_SWIPE_DOWN_LONG, RIGHT_TAP, RIGHT_DOUBLE_TAP, RIGHT_LONG_PRESS),
-            listOf(RIGHT_2_SWIPE_LEFT, RIGHT_2_SWIPE_LEFT_LONG, RIGHT_2_SWIPE_UP, RIGHT_2_SWIPE_UP_LONG, RIGHT_2_SWIPE_DOWN, RIGHT_2_SWIPE_DOWN_LONG, RIGHT_2_TAP, RIGHT_2_DOUBLE_TAP, RIGHT_2_LONG_PRESS),
-            listOf(RIGHT_3_SWIPE_LEFT, RIGHT_3_SWIPE_LEFT_LONG, RIGHT_3_SWIPE_UP, RIGHT_3_SWIPE_UP_LONG, RIGHT_3_SWIPE_DOWN, RIGHT_3_SWIPE_DOWN_LONG, RIGHT_3_TAP, RIGHT_3_DOUBLE_TAP, RIGHT_3_LONG_PRESS)
+            listOf(RIGHT_SWIPE_LEFT, RIGHT_SWIPE_LEFT_LONG, RIGHT_SWIPE_UP, RIGHT_SWIPE_UP_LONG, RIGHT_SWIPE_DOWN, RIGHT_SWIPE_DOWN_LONG, RIGHT_SWIPE_REVERSAL_FIRST, RIGHT_SWIPE_REVERSAL_SECOND, RIGHT_TAP, RIGHT_DOUBLE_TAP, RIGHT_LONG_PRESS),
+            listOf(RIGHT_2_SWIPE_LEFT, RIGHT_2_SWIPE_LEFT_LONG, RIGHT_2_SWIPE_UP, RIGHT_2_SWIPE_UP_LONG, RIGHT_2_SWIPE_DOWN, RIGHT_2_SWIPE_DOWN_LONG, RIGHT_2_SWIPE_REVERSAL_FIRST, RIGHT_2_SWIPE_REVERSAL_SECOND, RIGHT_2_TAP, RIGHT_2_DOUBLE_TAP, RIGHT_2_LONG_PRESS),
+            listOf(RIGHT_3_SWIPE_LEFT, RIGHT_3_SWIPE_LEFT_LONG, RIGHT_3_SWIPE_UP, RIGHT_3_SWIPE_UP_LONG, RIGHT_3_SWIPE_DOWN, RIGHT_3_SWIPE_DOWN_LONG, RIGHT_3_SWIPE_REVERSAL_FIRST, RIGHT_3_SWIPE_REVERSAL_SECOND, RIGHT_3_TAP, RIGHT_3_DOUBLE_TAP, RIGHT_3_LONG_PRESS)
         ),
         EdgePosition.BOTTOM to listOf(
-            listOf(BOTTOM_SWIPE_UP, BOTTOM_SWIPE_UP_LONG, BOTTOM_SWIPE_LEFT, BOTTOM_SWIPE_LEFT_LONG, BOTTOM_SWIPE_RIGHT, BOTTOM_SWIPE_RIGHT_LONG, BOTTOM_TAP, BOTTOM_DOUBLE_TAP, BOTTOM_LONG_PRESS),
-            listOf(BOTTOM_2_SWIPE_UP, BOTTOM_2_SWIPE_UP_LONG, BOTTOM_2_SWIPE_LEFT, BOTTOM_2_SWIPE_LEFT_LONG, BOTTOM_2_SWIPE_RIGHT, BOTTOM_2_SWIPE_RIGHT_LONG, BOTTOM_2_TAP, BOTTOM_2_DOUBLE_TAP, BOTTOM_2_LONG_PRESS),
-            listOf(BOTTOM_3_SWIPE_UP, BOTTOM_3_SWIPE_UP_LONG, BOTTOM_3_SWIPE_LEFT, BOTTOM_3_SWIPE_LEFT_LONG, BOTTOM_3_SWIPE_RIGHT, BOTTOM_3_SWIPE_RIGHT_LONG, BOTTOM_3_TAP, BOTTOM_3_DOUBLE_TAP, BOTTOM_3_LONG_PRESS)
+            listOf(BOTTOM_SWIPE_UP, BOTTOM_SWIPE_UP_LONG, BOTTOM_SWIPE_LEFT, BOTTOM_SWIPE_LEFT_LONG, BOTTOM_SWIPE_RIGHT, BOTTOM_SWIPE_RIGHT_LONG, BOTTOM_SWIPE_REVERSAL_FIRST, BOTTOM_SWIPE_REVERSAL_SECOND, BOTTOM_TAP, BOTTOM_DOUBLE_TAP, BOTTOM_LONG_PRESS),
+            listOf(BOTTOM_2_SWIPE_UP, BOTTOM_2_SWIPE_UP_LONG, BOTTOM_2_SWIPE_LEFT, BOTTOM_2_SWIPE_LEFT_LONG, BOTTOM_2_SWIPE_RIGHT, BOTTOM_2_SWIPE_RIGHT_LONG, BOTTOM_2_SWIPE_REVERSAL_FIRST, BOTTOM_2_SWIPE_REVERSAL_SECOND, BOTTOM_2_TAP, BOTTOM_2_DOUBLE_TAP, BOTTOM_2_LONG_PRESS),
+            listOf(BOTTOM_3_SWIPE_UP, BOTTOM_3_SWIPE_UP_LONG, BOTTOM_3_SWIPE_LEFT, BOTTOM_3_SWIPE_LEFT_LONG, BOTTOM_3_SWIPE_RIGHT, BOTTOM_3_SWIPE_RIGHT_LONG, BOTTOM_3_SWIPE_REVERSAL_FIRST, BOTTOM_3_SWIPE_REVERSAL_SECOND, BOTTOM_3_TAP, BOTTOM_3_DOUBLE_TAP, BOTTOM_3_LONG_PRESS)
         )
     )
 
     fun keyFor(position: EdgePosition, segmentIndex: Int, slot: Int): Preferences.Key<String> =
-        EDGE_KEYS.getValue(position)[segmentIndex.coerceIn(0, 2)][slot.coerceIn(0, 8)]
+        EDGE_KEYS.getValue(position)[segmentIndex.coerceIn(0, 2)][slot.coerceIn(0, 10)]
 }
 
 // 手势动作枚举，显示名称通过 [getActionDisplayName] 函数从字符串资源获取，支持多语言
@@ -214,7 +298,24 @@ enum class GestureAction(val value: String) {
     // 定时提醒，具体分钟数单独存储
     REMIND("remind"),
     // 启动指定应用，目标包名单独存储
-    LAUNCH_APP("launch_app");
+    LAUNCH_APP("launch_app"),
+    // 【EG-FEATURE】补齐的系统动作（全部走 Android 公开 API，零新增权限）
+    MEDIA_PLAY_PAUSE("media_play_pause"),
+    NOTIFICATIONS("notifications"),
+    QUICK_SETTINGS("quick_settings"),
+    TOGGLE_SPLIT_SCREEN("toggle_split_screen"),
+    SHOW_VOLUME_CONTROL("show_volume_control"),
+    TOGGLE_AUTO_ROTATION("toggle_auto_rotation"),
+    CAMERA("camera"),
+    INPUT_METHOD_PICKER("input_method_picker"),
+    // 【EG-FEATURE】4 路音量分流 + 当前应用信息（全部走 Android 公开 API）
+    VOICE_CALL_VOLUME("voice_call_volume"),
+    NOTIFICATION_VOLUME("notification_volume"),
+    SYSTEM_VOLUME("system_volume"),
+    MEDIA_VOLUME("media_volume"),
+    APP_INFO("app_info"),
+    // 【EG-FEATURE】通用快捷方式，具体目标由 ShortcutCatalog 保存为 Intent URI
+    SHORTCUT("shortcut");
 
     companion object {
         fun fromValue(value: String): GestureAction = entries.find { it.value == value } ?: NONE
@@ -245,6 +346,9 @@ interface EdgeTapGestureConfig {
     val tap: GestureAction
     val doubleTap: GestureAction
     val longPress: GestureAction
+    // 【EG-FEATURE 5.2.2-12】往复滑动：左右边缘上→下/下→上，底边左→右/右→左
+    val reversalFirst: GestureAction
+    val reversalSecond: GestureAction
 }
 
 data class LeftEdgeConfig(
@@ -256,7 +360,9 @@ data class LeftEdgeConfig(
     val swipeDownLong: GestureAction = GestureAction.LOCK_SCREEN,
     override val tap: GestureAction = GestureAction.NONE,
     override val doubleTap: GestureAction = GestureAction.NONE,
-    override val longPress: GestureAction = GestureAction.NONE
+    override val longPress: GestureAction = GestureAction.NONE,
+    override val reversalFirst: GestureAction = GestureAction.NONE,
+    override val reversalSecond: GestureAction = GestureAction.NONE
 ) : EdgeTapGestureConfig
 
 data class RightEdgeConfig(
@@ -268,7 +374,9 @@ data class RightEdgeConfig(
     val swipeDownLong: GestureAction = GestureAction.EXPAND_PANEL,
     override val tap: GestureAction = GestureAction.NONE,
     override val doubleTap: GestureAction = GestureAction.NONE,
-    override val longPress: GestureAction = GestureAction.NONE
+    override val longPress: GestureAction = GestureAction.NONE,
+    override val reversalFirst: GestureAction = GestureAction.NONE,
+    override val reversalSecond: GestureAction = GestureAction.NONE
 ) : EdgeTapGestureConfig
 
 data class BottomEdgeConfig(
@@ -280,7 +388,9 @@ data class BottomEdgeConfig(
     val swipeRightLong: GestureAction = GestureAction.NONE,
     override val tap: GestureAction = GestureAction.NONE,
     override val doubleTap: GestureAction = GestureAction.NONE,
-    override val longPress: GestureAction = GestureAction.NONE
+    override val longPress: GestureAction = GestureAction.NONE,
+    override val reversalFirst: GestureAction = GestureAction.NONE,
+    override val reversalSecond: GestureAction = GestureAction.NONE
 ) : EdgeTapGestureConfig
 
 data class GestureSettingsState(
@@ -289,7 +399,21 @@ data class GestureSettingsState(
     val hideFromRecents: Boolean = false,
     val avoidKeyboardOverlap: Boolean = false,
     val vibrationEnabled: Boolean = false,
+    // 【EG-FEATURE 功能层】震动模式/强度、扩展面板位置、分段开关
+    val vibrationMode: String = "system",
+    val vibrationStrength: Int = 128,
+    val expandPanelPosition: String = "bottom_center",
+    val expandPanelOffsetDp: Int = 0,
+    val expandPanelAnimationSpeed: String = "normal",
+    val segmentEnabled: Set<String> = emptySet(),
     val doubleSwipeEnabled: Boolean = false,
+    // 【EG-FEATURE 5.2.2-13】true = 先滑到位再停住；false = 先停住再滑
+    val swipeThenHold: Boolean = false,
+    // 【EG-FEATURE 5.2.2-16】行为参数默认值与 5.2.2-13 的硬编码完全一致，老用户升级零回归
+    val swipeThresholdPx: Int = 80,
+    val doubleTapTimeoutMs: Int = 300,
+    val holdTimeoutMs: Int = 200,
+    val triggerOnThreshold: Boolean = false,
     // 背面双击设置
     val backTapEnabled: Boolean = false,
     val backTapSensitivity: Int = 5,
@@ -370,47 +494,88 @@ data class GestureSettingsState(
     // 启动应用动作是否以小窗模式启动，key 为动作存储键名，仅记录开启项
     val launchAppFreeform: Map<String, Boolean> = emptyMap(),
     // 定时提醒动作的分钟数，key 为动作存储键名，缺省时使用 [GestureSettingsKeys.DEFAULT_REMIND_MINUTES]
-    val remindMinutes: Map<String, Int> = emptyMap()
+    val remindMinutes: Map<String, Int> = emptyMap(),
+    // 【EG-FEATURE 5.2.2-10】每个手势槽位各自绑定的快捷方式目标 Intent URI
+    val shortcutTargets: Map<String, String> = emptyMap(),
+    // 每个手势槽位绑定的快捷方式展示名
+    val shortcutLabels: Map<String, String> = emptyMap(),
+    // 5.2.2-9 及以前写入的全局目标：仅当全库尚无任何按槽位目标时回落
+    val legacyShortcutTarget: String? = null,
+    val legacyShortcutLabel: String? = null
 )
 
 // 从 Preferences 读取手势动作，统一默认值处理
 private fun Preferences.readAction(key: Preferences.Key<String>, default: GestureAction): GestureAction =
     GestureAction.fromValue(this[key] ?: default.value)
 
-// 扫描带目标包名后缀的存储键，构建「动作键名 → 包名」映射
-private fun Preferences.readLaunchAppTargets(): Map<String, String> =
-    asMap().entries.mapNotNull { (key, value) ->
-        val name = key.name
-        if (!name.endsWith(GestureSettingsKeys.LAUNCH_APP_TARGET_SUFFIX)) return@mapNotNull null
-        (value as? String)?.takeIf { it.isNotBlank() }
-            ?.let { name.removeSuffix(GestureSettingsKeys.LAUNCH_APP_TARGET_SUFFIX) to it }
-    }.toMap()
+// 【5.3.0-22 F2】按槽位存储的附属参数（动作目标包名 / 小窗标记 / 提醒分钟数 /
+// 快捷方式 URI 与展示名）。原先是 5 个各自全表扫描 Preferences 的私有函数，
+// 且 toGestureSettingsState() 里 shortcut 两个还各被调用 2 次 —— 每次发射要
+// 全表遍历 7 遍。这里合并为一次遍历，取值与过滤条件与原实现逐条等价。
+private class SlotValueMaps(
+    val launchAppTargets: Map<String, String>,
+    val launchAppFreeform: Map<String, Boolean>,
+    val remindMinutes: Map<String, Int>,
+    val shortcutTargets: Map<String, String>,
+    val shortcutLabels: Map<String, String>
+)
 
-// 扫描带小窗标记后缀的存储键，构建「动作键名 → 是否小窗启动」映射
-private fun Preferences.readLaunchAppFreeform(): Map<String, Boolean> =
-    asMap().entries.mapNotNull { (key, value) ->
+private fun Preferences.readSlotValueMaps(): SlotValueMaps {
+    val launchAppTargets = mutableMapOf<String, String>()
+    val launchAppFreeform = mutableMapOf<String, Boolean>()
+    val remindMinutes = mutableMapOf<String, Int>()
+    val shortcutTargets = mutableMapOf<String, String>()
+    val shortcutLabels = mutableMapOf<String, String>()
+    for ((key, value) in asMap().entries) {
         val name = key.name
-        if (!name.endsWith(GestureSettingsKeys.LAUNCH_APP_FREEFORM_SUFFIX)) return@mapNotNull null
-        (value as? Boolean)?.let { name.removeSuffix(GestureSettingsKeys.LAUNCH_APP_FREEFORM_SUFFIX) to it }
-    }.toMap()
-
-// 扫描带定时提醒分钟数后缀的存储键，构建「动作键名 → 分钟数」映射
-private fun Preferences.readRemindMinutes(): Map<String, Int> =
-    asMap().entries.mapNotNull { (key, value) ->
-        val name = key.name
-        if (!name.endsWith(GestureSettingsKeys.REMIND_MINUTES_SUFFIX)) return@mapNotNull null
-        (value as? Int)?.let { name.removeSuffix(GestureSettingsKeys.REMIND_MINUTES_SUFFIX) to it }
-    }.toMap()
+        when {
+            name.endsWith(GestureSettingsKeys.LAUNCH_APP_TARGET_SUFFIX) ->
+                (value as? String)?.takeIf { it.isNotBlank() }?.let {
+                    launchAppTargets[name.removeSuffix(GestureSettingsKeys.LAUNCH_APP_TARGET_SUFFIX)] = it
+                }
+            name.endsWith(GestureSettingsKeys.LAUNCH_APP_FREEFORM_SUFFIX) ->
+                (value as? Boolean)?.let {
+                    launchAppFreeform[name.removeSuffix(GestureSettingsKeys.LAUNCH_APP_FREEFORM_SUFFIX)] = it
+                }
+            name.endsWith(GestureSettingsKeys.REMIND_MINUTES_SUFFIX) ->
+                (value as? Int)?.let {
+                    remindMinutes[name.removeSuffix(GestureSettingsKeys.REMIND_MINUTES_SUFFIX)] = it
+                }
+            name.endsWith(GestureSettingsKeys.SHORTCUT_TARGET_SUFFIX) ->
+                (value as? String)?.takeIf { it.isNotBlank() }?.let {
+                    shortcutTargets[name.removeSuffix(GestureSettingsKeys.SHORTCUT_TARGET_SUFFIX)] = it
+                }
+            name.endsWith(GestureSettingsKeys.SHORTCUT_LABEL_SUFFIX) ->
+                (value as? String)?.takeIf { it.isNotBlank() }?.let {
+                    shortcutLabels[name.removeSuffix(GestureSettingsKeys.SHORTCUT_LABEL_SUFFIX)] = it
+                }
+        }
+    }
+    return SlotValueMaps(launchAppTargets, launchAppFreeform, remindMinutes, shortcutTargets, shortcutLabels)
+}
 
 // 从 Preferences 构建 GestureSettingsState，统一默认值处理
 fun Preferences.toGestureSettingsState(): GestureSettingsState {
+    // 【5.3.0-22 F2】全表只扫一次，5 类附属参数与 2 个 legacy 回落共用这一份结果
+    val slots = readSlotValueMaps()
     return GestureSettingsState(
         gestureEnabled = this[GestureSettingsKeys.GESTURE_ENABLED] ?: false,
         hideOverlay = this[GestureSettingsKeys.HIDE_OVERLAY] ?: false,
         hideFromRecents = this[GestureSettingsKeys.HIDE_FROM_RECENTS] ?: false,
         avoidKeyboardOverlap = this[GestureSettingsKeys.AVOID_KEYBOARD_OVERLAP] ?: false,
         vibrationEnabled = this[GestureSettingsKeys.VIBRATION_ENABLED] ?: false,
+        vibrationMode = this[GestureSettingsKeys.VIBRATION_MODE] ?: "system",
+        vibrationStrength = (this[GestureSettingsKeys.VIBRATION_STRENGTH] ?: 128).coerceIn(1, 255),
+        expandPanelPosition = this[GestureSettingsKeys.EXPAND_PANEL_POSITION] ?: "bottom_center",
+        expandPanelOffsetDp = (this[GestureSettingsKeys.EXPAND_PANEL_OFFSET_DP] ?: 0).coerceIn(0, 120),
+        expandPanelAnimationSpeed = this[GestureSettingsKeys.EXPAND_PANEL_ANIMATION_SPEED] ?: "normal",
+        segmentEnabled = GestureSettingsKeys.readSegmentEnabled(this),
         doubleSwipeEnabled = this[GestureSettingsKeys.DOUBLE_SWIPE_ENABLED] ?: false,
+        swipeThenHold = this[GestureSettingsKeys.SWIPE_THEN_HOLD] ?: false,
+        swipeThresholdPx = (this[GestureSettingsKeys.SWIPE_THRESHOLD_PX] ?: 80).coerceIn(30, 160),
+        doubleTapTimeoutMs = (this[GestureSettingsKeys.DOUBLE_TAP_TIMEOUT_MS] ?: 300).coerceIn(100, 500),
+        holdTimeoutMs = (this[GestureSettingsKeys.HOLD_TIMEOUT_MS] ?: 200).coerceIn(100, 600),
+        triggerOnThreshold = this[GestureSettingsKeys.TRIGGER_ON_THRESHOLD] ?: false,
         // 背面双击
         backTapEnabled = this[GestureSettingsKeys.BACK_TAP_ENABLED] ?: false,
         backTapSensitivity = this[GestureSettingsKeys.BACK_TAP_SENSITIVITY] ?: 5,
@@ -440,6 +605,8 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeUpLong = readAction(GestureSettingsKeys.LEFT_SWIPE_UP_LONG, GestureAction.POWER_MENU),
             swipeDown = readAction(GestureSettingsKeys.LEFT_SWIPE_DOWN, GestureAction.SCREENSHOT),
             swipeDownLong = readAction(GestureSettingsKeys.LEFT_SWIPE_DOWN_LONG, GestureAction.LOCK_SCREEN),
+            reversalFirst = readAction(GestureSettingsKeys.LEFT_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.LEFT_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.LEFT_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.LEFT_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.LEFT_LONG_PRESS, GestureAction.NONE)
@@ -451,6 +618,8 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeUpLong = readAction(GestureSettingsKeys.RIGHT_SWIPE_UP_LONG, GestureAction.FLASHLIGHT),
             swipeDown = readAction(GestureSettingsKeys.RIGHT_SWIPE_DOWN, GestureAction.VOICE_ASSISTANT),
             swipeDownLong = readAction(GestureSettingsKeys.RIGHT_SWIPE_DOWN_LONG, GestureAction.EXPAND_PANEL),
+            reversalFirst = readAction(GestureSettingsKeys.RIGHT_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.RIGHT_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.RIGHT_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.RIGHT_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.RIGHT_LONG_PRESS, GestureAction.NONE)
@@ -462,6 +631,8 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeLeftLong = readAction(GestureSettingsKeys.BOTTOM_SWIPE_LEFT_LONG, GestureAction.NONE),
             swipeRight = readAction(GestureSettingsKeys.BOTTOM_SWIPE_RIGHT, GestureAction.LAST_APP),
             swipeRightLong = readAction(GestureSettingsKeys.BOTTOM_SWIPE_RIGHT_LONG, GestureAction.NONE),
+            reversalFirst = readAction(GestureSettingsKeys.BOTTOM_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.BOTTOM_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.BOTTOM_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.BOTTOM_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.BOTTOM_LONG_PRESS, GestureAction.NONE)
@@ -474,6 +645,8 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeUpLong = readAction(GestureSettingsKeys.LEFT_2_SWIPE_UP_LONG, GestureAction.NONE),
             swipeDown = readAction(GestureSettingsKeys.LEFT_2_SWIPE_DOWN, GestureAction.NONE),
             swipeDownLong = readAction(GestureSettingsKeys.LEFT_2_SWIPE_DOWN_LONG, GestureAction.NONE),
+            reversalFirst = readAction(GestureSettingsKeys.LEFT_2_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.LEFT_2_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.LEFT_2_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.LEFT_2_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.LEFT_2_LONG_PRESS, GestureAction.NONE)
@@ -485,6 +658,8 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeUpLong = readAction(GestureSettingsKeys.RIGHT_2_SWIPE_UP_LONG, GestureAction.NONE),
             swipeDown = readAction(GestureSettingsKeys.RIGHT_2_SWIPE_DOWN, GestureAction.NONE),
             swipeDownLong = readAction(GestureSettingsKeys.RIGHT_2_SWIPE_DOWN_LONG, GestureAction.NONE),
+            reversalFirst = readAction(GestureSettingsKeys.RIGHT_2_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.RIGHT_2_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.RIGHT_2_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.RIGHT_2_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.RIGHT_2_LONG_PRESS, GestureAction.NONE)
@@ -496,6 +671,8 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeLeftLong = readAction(GestureSettingsKeys.BOTTOM_2_SWIPE_LEFT_LONG, GestureAction.NONE),
             swipeRight = readAction(GestureSettingsKeys.BOTTOM_2_SWIPE_RIGHT, GestureAction.NONE),
             swipeRightLong = readAction(GestureSettingsKeys.BOTTOM_2_SWIPE_RIGHT_LONG, GestureAction.NONE),
+            reversalFirst = readAction(GestureSettingsKeys.BOTTOM_2_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.BOTTOM_2_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.BOTTOM_2_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.BOTTOM_2_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.BOTTOM_2_LONG_PRESS, GestureAction.NONE)
@@ -508,6 +685,8 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeUpLong = readAction(GestureSettingsKeys.LEFT_3_SWIPE_UP_LONG, GestureAction.NONE),
             swipeDown = readAction(GestureSettingsKeys.LEFT_3_SWIPE_DOWN, GestureAction.NONE),
             swipeDownLong = readAction(GestureSettingsKeys.LEFT_3_SWIPE_DOWN_LONG, GestureAction.NONE),
+            reversalFirst = readAction(GestureSettingsKeys.LEFT_3_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.LEFT_3_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.LEFT_3_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.LEFT_3_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.LEFT_3_LONG_PRESS, GestureAction.NONE)
@@ -519,6 +698,8 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeUpLong = readAction(GestureSettingsKeys.RIGHT_3_SWIPE_UP_LONG, GestureAction.NONE),
             swipeDown = readAction(GestureSettingsKeys.RIGHT_3_SWIPE_DOWN, GestureAction.NONE),
             swipeDownLong = readAction(GestureSettingsKeys.RIGHT_3_SWIPE_DOWN_LONG, GestureAction.NONE),
+            reversalFirst = readAction(GestureSettingsKeys.RIGHT_3_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.RIGHT_3_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.RIGHT_3_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.RIGHT_3_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.RIGHT_3_LONG_PRESS, GestureAction.NONE)
@@ -530,19 +711,33 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
             swipeLeftLong = readAction(GestureSettingsKeys.BOTTOM_3_SWIPE_LEFT_LONG, GestureAction.NONE),
             swipeRight = readAction(GestureSettingsKeys.BOTTOM_3_SWIPE_RIGHT, GestureAction.NONE),
             swipeRightLong = readAction(GestureSettingsKeys.BOTTOM_3_SWIPE_RIGHT_LONG, GestureAction.NONE),
+            reversalFirst = readAction(GestureSettingsKeys.BOTTOM_3_SWIPE_REVERSAL_FIRST, GestureAction.NONE),
+            reversalSecond = readAction(GestureSettingsKeys.BOTTOM_3_SWIPE_REVERSAL_SECOND, GestureAction.NONE),
             tap = readAction(GestureSettingsKeys.BOTTOM_3_TAP, GestureAction.NONE),
             doubleTap = readAction(GestureSettingsKeys.BOTTOM_3_DOUBLE_TAP, GestureAction.NONE),
             longPress = readAction(GestureSettingsKeys.BOTTOM_3_LONG_PRESS, GestureAction.NONE)
         ),
-        launchAppTargets = readLaunchAppTargets(),
-        launchAppFreeform = readLaunchAppFreeform(),
-        remindMinutes = readRemindMinutes()
+        launchAppTargets = slots.launchAppTargets,
+        launchAppFreeform = slots.launchAppFreeform,
+        remindMinutes = slots.remindMinutes,
+        shortcutTargets = slots.shortcutTargets,
+        shortcutLabels = slots.shortcutLabels,
+        legacyShortcutTarget = if (slots.shortcutTargets.isEmpty())
+            this[GestureSettingsKeys.SHORTCUT_INTENT_URI]?.takeIf { it.isNotBlank() } else null,
+        legacyShortcutLabel = if (slots.shortcutLabels.isEmpty())
+            this[GestureSettingsKeys.SHORTCUT_LABEL]?.takeIf { it.isNotBlank() } else null
     )
 }
 
-fun Context.gestureSettingsFlow(): Flow<GestureSettingsState> = gestureDataStore.data.map { prefs ->
-    prefs.toGestureSettingsState()
-}
+// 【5.3.0-22 F1】统计计数（daily_gesture_* / stats_period）写在同一个
+// gestureDataStore 里，但完全不参与 GestureSettingsState 的构建：每次手势
+// 写盘都会让下面的 map 产出一个与上次「内容完全相同」的 State，进而触发
+// 服务层无条件 requestGestureSync() —— 全量重解析 + 主线程销毁重建全部
+// 边缘悬浮窗。distinctUntilChanged() 依据 data class 的内容 equals 过滤掉
+// 这类「值没变」的发射；用户真正改设置时 State 会变，照常发射。
+fun Context.gestureSettingsFlow(): Flow<GestureSettingsState> = gestureDataStore.data
+    .map { prefs -> prefs.toGestureSettingsState() }
+    .distinctUntilChanged()
 
 suspend fun Context.saveGestureEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
     gestureDataStore.edit { prefs ->
@@ -745,6 +940,38 @@ suspend fun Context.saveVibrationEnabled(enabled: Boolean) = withContext(Dispatc
 suspend fun Context.saveDoubleSwipeEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
     gestureDataStore.edit { prefs ->
         prefs[GestureSettingsKeys.DOUBLE_SWIPE_ENABLED] = enabled
+    }
+}
+
+// 【EG-FEATURE 5.2.2-13】长按与滑动顺序总开关
+suspend fun Context.saveSwipeThenHold(enabled: Boolean) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.SWIPE_THEN_HOLD] = enabled
+    }
+}
+
+// 【EG-FEATURE 5.2.2-16】行为参数保存（滑块只在松手时落盘，避免拖动中反复重建边缘视图）
+suspend fun Context.saveSwipeThresholdPx(value: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.SWIPE_THRESHOLD_PX] = value.coerceIn(30, 160)
+    }
+}
+
+suspend fun Context.saveDoubleTapTimeoutMs(value: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.DOUBLE_TAP_TIMEOUT_MS] = value.coerceIn(100, 500)
+    }
+}
+
+suspend fun Context.saveHoldTimeoutMs(value: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.HOLD_TIMEOUT_MS] = value.coerceIn(100, 600)
+    }
+}
+
+suspend fun Context.saveTriggerOnThreshold(enabled: Boolean) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.TRIGGER_ON_THRESHOLD] = enabled
     }
 }
 

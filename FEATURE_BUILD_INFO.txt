@@ -1,0 +1,10 @@
+EdgeGesture Fork - Feature Layer
+================================
+template_version: 4
+applied_at      : 2026-11-08T12:49:35
+steps_applied   : 33
+steps_skipped   : 0
+mode            : apply
+upstream_commit : 0ee073de53f71a4c17049e51a1ad133d7a452790
+iron_rule       : 绝不因本应用被微信风控或禁号。本层只新增设置 UI、本地偏好、震动反馈与窗口对齐，不读取控件树、不截屏、不注入手势、不新增任何无障碍能力位。
+license         : AGPL-3.0-or-later (see NOTICE.txt)

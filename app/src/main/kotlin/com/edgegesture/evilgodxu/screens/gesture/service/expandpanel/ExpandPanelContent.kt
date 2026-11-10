@@ -18,11 +18,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.edgegesture.evilgodxu.data.gesture.ShortcutLauncher
+import com.edgegesture.evilgodxu.data.gesture.clearExpandPanelSlot
 import com.edgegesture.evilgodxu.screens.gesture.service.FreeformAppLauncher
+import com.edgegesture.evilgodxu.util.WeChatGuard
+import kotlinx.coroutines.launch
 
 @Composable
 fun ExpandPanelContent(
@@ -30,11 +35,17 @@ fun ExpandPanelContent(
     freeformFlags: List<Boolean>,
     onShortcutSet: (index: Int, packageName: String?) -> Unit,
     onFreeformToggle: (Int, Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    // 【EG-FEATURE 5.2.2-11 / 5.3.0-25】槽位快捷方式；动画档位只在设置页提供
+    shortcutUris: List<String?> = emptyList(),
+    shortcutLabels: List<String?> = emptyList()
 ) {
     var isAppPickerMode by remember { mutableStateOf(false) }
+    var showSlotChoice by remember { mutableStateOf(false) }
+    var showShortcutPicker by remember { mutableStateOf(false) }
     var selectedIndex by remember { mutableIntStateOf(-1) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val freeformAppLauncher = remember(context) { FreeformAppLauncher(context) }
 
     Column(
@@ -105,11 +116,13 @@ fun ExpandPanelContent(
                     ShortcutsGrid(
                         shortcuts = shortcuts,
                         freeformFlags = freeformFlags,
+                        shortcutUris = shortcutUris,
+                        shortcutLabels = shortcutLabels,
                         showTitle = false,
                         onShortcutSet = { index, packageName ->
                             if (packageName == null) {
                                 selectedIndex = index
-                                isAppPickerMode = true
+                                showSlotChoice = true
                             } else {
                                 onShortcutSet(index, packageName)
                             }
@@ -121,13 +134,61 @@ fun ExpandPanelContent(
                                 onDismiss()
                             } else {
                                 selectedIndex = index
-                                isAppPickerMode = true
+                                showSlotChoice = true
                             }
+                        },
+                        onLaunchShortcut = { uri, _ ->
+                            // 铁律：受保护应用前台一律静默，不因面板点击切走界面
+                            val launched = if (WeChatGuard.isProtectedForeground()) {
+                                false
+                            } else {
+                                ShortcutLauncher.launch(context, uri)
+                            }
+                            if (launched) onDismiss()
                         },
                         onFreeformToggle = onFreeformToggle
                     )
                 }
             }
         }
+    }
+
+    if (showSlotChoice && selectedIndex >= 0) {
+        ExpandPanelSlotChoiceDialog(
+            occupied = shortcuts.getOrNull(selectedIndex) != null ||
+                shortcutUris.getOrNull(selectedIndex) != null,
+            onChooseApp = {
+                showSlotChoice = false
+                isAppPickerMode = true
+            },
+            onChooseShortcut = {
+                showSlotChoice = false
+                showShortcutPicker = true
+            },
+            onClear = {
+                val index = selectedIndex
+                scope.launch { context.clearExpandPanelSlot(index) }
+                showSlotChoice = false
+                selectedIndex = -1
+            },
+            onDismiss = {
+                showSlotChoice = false
+                selectedIndex = -1
+            }
+        )
+    }
+
+    if (showShortcutPicker && selectedIndex >= 0) {
+        ExpandPanelShortcutPicker(
+            slotIndex = selectedIndex,
+            onDismiss = {
+                showShortcutPicker = false
+                selectedIndex = -1
+            },
+            onConfirmed = {
+                showShortcutPicker = false
+                selectedIndex = -1
+            }
+        )
     }
 }

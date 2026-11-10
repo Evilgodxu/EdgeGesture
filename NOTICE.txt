@@ -1,0 +1,755 @@
+EdgeGesture — WeChat-Safe Derivative Build Notice
+=================================================
+
+Upstream project
+----------------
+EdgeGesture
+Copyright (C) 2024-2025 Evilgodxu (江寒)
+License: GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later)
+Repository: https://github.com/Evilgodxu/EdgeGesture
+Upstream commit pinned by this template: 0ee073de53f71a4c17049e51a1ad133d7a452790
+Upstream version: 5.3.0
+
+The upstream NOTICE text is reproduced verbatim below and must be retained in
+any binary distribution:
+
+    EdgeGesture
+    Copyright (C) 2024-2025 Evilgodxu (江寒)
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published
+    by the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+Modifications applied by this template (AGPL section 5(a))
+----------------------------------------------------------
+Date: 2026-11-07
+Template version: 3
+
+1. Screen translation removed. The overlay manager is replaced by a no-op
+   implementation that never reads the accessibility node tree, never takes a
+   screenshot, and never transmits on-screen text to a third party.
+2. Shizuku process killing / shell command execution removed. The UserService
+   AIDL implementation, AIDL interface, provider dependency and manifest
+   component are deleted; ShizukuManager is replaced by a no-op implementation.
+3. Freeform / small-window launching via hidden APIs removed. FreeformAppLauncher
+   is downgraded to a normal official startActivity call.
+4. Accessibility service capability bits canRetrieveWindowContent,
+   canTakeScreenshot, canPerformGestures and canRequestFilterKeyEvents are set
+   to false; accessibilityFlags reduced to flagDefault.
+5. A WeChat safety isolation layer (WeChatGuard) is added. When WeChat, QQ,
+   TIM or WeCom is in the foreground, all accessibility events are dropped after
+   reading only the package name, key events are returned to the system, and
+   screenshot / translation / freeform / kill / task-panel actions are refused.
+   The audit counter records only the number of skipped events, never content.
+6. An additive module layer is introduced (AGPL section 5(a)). New self-written
+   functionality lives under the separate namespace com.edgegesture.addon.* and
+   is registered in a generated AddonRegistry. The upstream service is modified
+   at exactly two lifecycle points, each inserting one guarded call enclosed in
+   paired markers. Modules receive only a parameterless notification: they never
+   obtain the accessibility event object, node tree, screenshot or key content.
+   The registry refuses to forward anything while a protected app is foreground.
+7. All self-developed "LuanMing Gesture" application sources and the earlier
+   product name were removed on 2026-11-07. This derivative now follows the
+   upstream name EdgeGesture. The removed sources were archived, not destroyed.
+8. Build compatibility adjustments (no runtime behaviour change): the settings
+   script no longer includes the author's out-of-tree
+   ../refreshVersions/plugins build nor the refreshVersions settings plugin;
+   gradle/gradle-daemon-jvm.properties (JDK 25 daemon requirement) was removed;
+   android.overridePathCheck=true is retained defensively because AGP 9.5
+   rejects non-ASCII project paths on Windows; the workspace was renamed to the
+   pure-ASCII EdgeGestureFork on 2026-11-07, so the switch is no longer required
+   for this checkout but is harmless. The release build type no longer points at
+   the author's private jh.keystore: its signingConfig is redirected to the
+   local Android debug keystore, so the optimised R8 release can be built and
+   installed without the author's key. The derivative version was bumped from
+   upstream 5.2.2 / versionCode 22 to 5.2.3 / versionCode 23, and again to
+   5.2.4 / versionCode 24 for this build-configuration change, so a modified
+   build is always distinguishable from the official one.
+9. The distributed APK is a release build (R8 minification, resource shrinking,
+   resource path shortening, single arm64-v8a ABI) signed with the local Android
+   debug keystore under APK Signature Scheme v2, NOT with the upstream author's
+   release key. It cannot replace an official upstream installation in place;
+   uninstall the official build first. It can, however, replace an earlier
+   debug-signed build produced by this template. R8 does not weaken the safety
+   trimming: the packaged binary accessibility configuration was decompiled
+   and verified to still have canRetrieveWindowContent, canTakeScreenshot,
+   canPerformGestures and canRequestFilterKeyEvents all at 0x0, with
+   accessibilityFlags 0x1 (flagDefault). The WeChat isolation classes survive
+   R8 under obfuscated names (see the release mapping.txt).
+
+10. A third "feature layer" was added on 2026-11-07 (template version 3),
+    producing version 5.2.5 / versionCode 25. Three user-requested features:
+    (a) a per-segment gesture master switch, default OFF, stored as nine
+        independent boolean keys in the existing gestureDataStore; when off,
+        all swipe / long-press / tap gestures of that segment are suppressed
+        in AccessibilityGestureDetector;
+    (b) a customisable expand-panel display position: a 3x3 anchor grid plus
+        a 0..120 dp edge-offset slider, applied through Compose
+        contentAlignment and Modifier.offset without changing any window
+        type, window flag or accessibility capability;
+    (c) a vibration feedback mode selector: "follow system" (the system
+        predefined EFFECT_TICK haptic, respecting system haptic settings) or
+        "custom strength" (VibrationEffect.createOneShot with a 1..255
+        amplitude slider). The existing vibration master switch is kept.
+    Implementation: three new Kotlin files plus minimal mount points in 13
+    upstream files; all 14 new preference keys were added to the export/import
+    allow-list so configuration backup does not lose them. A requested change
+    to the trigger-area debug overlay (item 2 of the original request) was
+    withdrawn by the user; no code related to it was touched. This layer adds
+    no permissions, no accessibility capability bits, no window-content
+    reading, no screenshot and no gesture injection. verify_wechat_safe.py
+    still reports ALL PASS (10 items), and the packaged binary accessibility
+    configuration was decompiled again for 5.2.5 with the same 0x0 result.
+
+11. A fourth build was produced on 2026-11-07 as version 5.2.2.4 /
+    versionCode 26. At the user's request the version scheme was changed:
+    the upstream version string (5.2.2) is left untouched and our own
+    revision number is appended as a fourth segment (".4"). versionCode
+    remains a monotonically increasing integer so the APK can be installed
+    as an update.
+    The per-segment gesture master switch from item 10 was corrected. In
+    5.2.5 it only dimmed the configuration rows and made gesture resolution
+    return NONE, while each edge window still consumed all touches in that
+    area. Now a disabled segment's overlay window is created with
+    FLAG_NOT_TOUCHABLE so touches pass through to the application or system
+    underneath; the touch listener returns false immediately at ACTION_DOWN
+    (no long-press timer, no double-tap state); and the debug trigger-area
+    overlay of that segment is drawn in translucent grey (#40888888) instead
+    of translucent red (#40FF0000). Configuration rows are editable again
+    even when the segment is off. Keyboard-dismiss, view-refresh and
+    configuration-change paths recompute the per-segment flags so a disabled
+    segment cannot be silently re-enabled. The existing NONE early-returns
+    in the gesture resolver are kept as a third layer of defence.
+    No new permissions, accessibility capability bits, window-content
+    reads, screenshots or gesture injections were added. verify_wechat_safe.py
+    still reports ALL PASS (10 items); the packaged binary accessibility
+    configuration was decompiled again with all four capability bits at
+    0x0 and accessibilityFlags 0x1. The APK is signed with v2 using the
+    same local debug keystore as the earlier builds.
+
+12. A fifth build was produced on 2026-11-07 as version 5.2.2-5 /
+    versionCode 27. At the user's request the separator between the
+    untouched upstream version string and our own revision number was
+    changed from "." to "-" (5.2.2.4 -> 5.2.2-5). Both bump_version
+    executors were updated to emit the hyphen form and to normalize the
+    legacy four-segment form on re-run; versionCode keeps increasing
+    monotonically. No application code, permissions or accessibility
+    behaviour changed in this build. The three-layer template was replayed
+    from a clean upstream snapshot (25 / 4 / 18 steps), verify_wechat_safe.py
+    again reported ALL PASS (10 items), the packaged binary accessibility
+    configuration was decompiled again with all four capability bits at
+    0x0 and accessibilityFlags 0x1, and the APK is v2-signed with the same
+    local debug keystore.
+
+13. A sixth build was produced on 2026-11-07 as version 5.2.2-6 /
+    versionCode 28. Following the user's review of a Vivid "Action Picker"
+    screenshot, eight system actions were added to GestureAction:
+    media play/pause, notifications, quick settings, toggle split screen,
+    show volume control, toggle auto rotation, camera and input method
+    picker. All of them use public Android APIs (AccessibilityService
+    GLOBAL_ACTION_* constants, AudioManager.dispatchMediaKeyEvent /
+    adjustStreamVolume, Settings.System, and explicit intents). No new
+    permissions, accessibility capability bits, window-content reads,
+    screenshots, gesture injections, shell commands or hidden APIs were
+    added. ROOT-only actions from that screenshot (keycode, kill app,
+    menu, toggle navigation bar) were deliberately NOT implemented.
+    Two enum entries whose implementations had already been removed by
+    the trimming layer (FREEFORM_MODE and TRANSLATE) are kept for
+    configuration compatibility but filtered out of the action picker;
+    the picker remains a single scrolling list.
+    A new util/FeatureActionGuard.kt adds a second, stricter check in
+    performAction: when WeChat / QQ / WeCom is in the foreground, the
+    seven new actions that would overlay the interface, change window
+    state or launch another app are skipped (media play/pause remains
+    allowed, like the existing media keys). The trimming layer's
+    WeChatGuard.kt stub was intentionally left untouched.
+    The three-layer template was replayed from a clean upstream snapshot
+    (25 / 4 / 23 steps) and reproduced the delivered source byte-for-byte;
+    verify_wechat_safe.py reported ALL PASS (10 items); idempotence,
+    --undo and re-apply all passed; assembleRelease succeeded with zero
+    errors; the packaged binary accessibility configuration was again
+    decompiled with all four capability bits at 0x0 and
+    accessibilityFlags 0x1; the APK is v2-signed with the same local
+    debug keystore.
+
+14. A seventh build was produced on 2026-11-07 as version 5.2.2-7 /
+    versionCode 29. A generic SHORTCUT action was added, together with a
+    single-column shortcut picker (UI option A) that merges three public
+    sources: four built-in fallback entries (WeChat scan, Alipay scan,
+    Alipay payment code and camera, dispatched via "egbuiltin:" markers
+    so that already-verified implementations are reused), static app
+    shortcuts read from the target application's android.app.shortcuts
+    Manifest metadata, and legacy ACTION_CREATE_SHORTCUT activities
+    queried through PackageManager. The chosen target is stored as an
+    Intent URI (newline-separated when a back stack is declared) in two
+    new gestureDataStore keys, both added to the configuration export
+    allowlist. Launch uses Intent.parseUri and startActivities, with a
+    graceful fallback to the application's main activity when a target
+    component is not exported or no longer exists; entries pointing at
+    non-exported components are greyed out and disabled in the picker.
+    SHORTCUT is blocked by FeatureActionGuard while WeChat / QQ / WeCom is
+    in the foreground, before vibration or action dispatch. No default
+    launcher role, new permission, accessibility capability bit, shell
+    command, hidden API or window-content access was introduced; the new
+    files contain no protected package names and WeChatGuard.kt remains
+    untouched. Two new Kotlin files were added (ShortcutCatalog.kt and
+    ShortcutSelectionDialog.kt); the feature layer grew to 25 steps.
+    The three-layer template was replayed from a clean upstream snapshot
+    (25 / 4 / 25 steps) and reproduced the delivered source byte-for-byte;
+    verify_wechat_safe.py reported ALL PASS (10 items); idempotence,
+    --undo and re-apply all passed; assembleRelease succeeded with zero
+    errors; the packaged binary accessibility configuration was again
+    decompiled with all four capability bits at 0x0 and
+    accessibilityFlags 0x1; the APK is v2-signed with the same local
+    debug keystore.
+
+15. An eighth iteration was prepared on 2026-11-07 as version 5.2.2-8 /
+    versionCode 30. It was fixed into the three-layer template but no APK
+    was published; all of its changes are shipped in the ninth build below.
+    Four per-stream volume actions (voice call / notification / system /
+    media, via AudioManager.adjustStreamVolume with FLAG_SHOW_UI) and a
+    "current app info" action (ACTION_APPLICATION_DETAILS_SETTINGS with a
+    package URI) were added using only public APIs and with no new
+    permissions; both are blocked by FeatureActionGuard in protected
+    foreground apps. The upstream "music panel" and "compass clock"
+    features were removed wholesale as over-engineered: 37 Kotlin files,
+    one Media3 icon, the resource-shrinker config, all references in the
+    executor / service / MainActivity / Manifest / Gradle scripts / strings
+    / READMEs, together with the READ_MEDIA_AUDIO, READ_MEDIA_IMAGES,
+    MANAGE_EXTERNAL_STORAGE and FOREGROUND_SERVICE_MEDIA_PLAYBACK
+    permissions and the Media3, Coil and kotlinx-coroutines-guava
+    dependencies. Custom vibration strength was fixed: the old code kept a
+    fixed 50 ms duration and only changed amplitude, which devices without
+    Vibrator.hasAmplitudeControl() ignore. The new implementation encodes
+    strength in both amplitude and duration, falls back to
+    DEFAULT_AMPLITUDE plus a mapped duration on such devices, and plays a
+    preview vibration when the slider is released.
+
+16. A ninth build was produced on 2026-11-07 as version 5.2.2-9 /
+    versionCode 31. The shortcut picker gained a live search field
+    (matching display names and package names, including Chinese) and a
+    "currently selected" hint, because the merged list of static app
+    shortcuts and ACTION_CREATE_SHORTCUT activities had become too long to
+    scroll. A dedicated "LuanMing Drawer" group was added: each collection
+    of that application is a DYNAMIC shortcut published through
+    ShortcutManagerCompat, which a normal app may not enumerate (LauncherApps
+    requires the default launcher / device owner role). Its source instead
+    exposes an ACTION_CREATE_SHORTCUT picker (CreateShortcutActivity)
+    returning an Intent with a folderdrawer://collection/<id> data URI, and
+    an exported CollectionLauncherActivity route. Thus the group offers a
+    "pick a collection" entry, a direct "APP Dialer" entry, and any
+    collection the user has picked before, persisted in the new
+    shortcut_saved_entries preference (already covered by the ^shortcut_
+    export allowlist). The Manifest <queries> block gained the
+    CREATE_SHORTCUT action and the drawer package name so the picker stays
+    visible even if QUERY_ALL_PACKAGES is restricted; this is a declaration
+    only, with no new permission and no new component. Drawer entries remain
+    the SHORTCUT action and are therefore still silently blocked by
+    FeatureActionGuard while WeChat / QQ / WeCom is in the foreground;
+    WeChatGuard.kt was not touched.
+    Verification: clean upstream replay of the three layers (42 / 4 / 26
+    items as counted by the executors; trim-plan.json itself holds 37 step
+    definitions because delete_paths is expanded), verify_wechat_safe.py
+    ALL PASS (10 items), idempotence (0 / 42, 0 / 4, 0 / 26),
+    --undo / re-apply with exact version rollback,
+    two upstream-drift ABORT tests, and byte-for-byte equality between the
+    replayed tree and the delivered source (118 files). assembleRelease
+    succeeded with zero errors; the APK is 1,755,730 bytes with one dex,
+    v2-signed by the same local debug keystore; the packaged accessibility
+    configuration still has all four capability bits at 0x0 and
+    accessibilityFlags 0x1.
+
+17. A tenth build was produced on 2026-11-07 as version 5.2.2-10 /
+    versionCode 32. Fixed a bug reported by the user: when two different
+    gestures were each bound to a different LuanMing Drawer collection,
+    both gestures launched whichever collection had been picked LAST.
+    Root cause: the action value itself is stored per gesture slot, but
+    the selected Intent URI was kept in a single global preference
+    (shortcut_intent_uri), so the second selection overwrote the first
+    and the executor had no way to know which gesture fired. The fix
+    reuses the upstream mechanism already used for LAUNCH_APP targets
+    and REMIND minutes: the target URI and its display label are now
+    stored as "<action key>__shortcut_target" and
+    "<action key>__shortcut_label", resolved via keyFor(edge, segment,
+    slot) and passed through onGestureAction -> performAction. The back
+    tap uses the BACK_TAP_ACTION key in the same scheme. The settings
+    screen and the picker hint now show the per-slot target name. The
+    shared list of previously picked drawers remains global, as it is a
+    candidate pool rather than a per-gesture binding. The old global key
+    is used only as a fallback while no per-slot target exists, so
+    upgrading from 5.2.2-9 does not break existing bindings; once any
+    gesture is re-picked, the fallback is retired and each remaining
+    SHORTCUT gesture must be re-picked once (the old data cannot say
+    which gesture pointed at which collection). No new permission,
+    component, accessibility capability or sensitive API was added;
+    WeChatGuard.kt was not touched. Two new feature-layer patch steps
+    were added for BackTapScreen.kt and EdgeGestureAccessibilityService.kt,
+    taking the plan from 26 to 28 steps (20 base / 27 staged copies).
+    Verification: clean upstream replay (42 / 4 / 28 items),
+    verify_wechat_safe.py ALL PASS (10 items), idempotence
+    (0 / 42, 0 / 4, 0 / 28), --undo / re-apply with exact version
+    rollback, three upstream-drift ABORT tests (including a newly added
+    patch step), byte-for-byte equality across 118 files, and static
+    verification that the new suffixed keys are covered by the existing
+    backup allowlist regex. assembleRelease succeeded with zero errors;
+    the APK is 1,755,734 bytes with one dex, v2-signed by the same
+    local debug keystore; the packaged accessibility configuration
+    still has all four capability bits at 0x0 and accessibilityFlags 0x1.
+
+18. An eleventh build was produced on 2026-11-07 as version 5.2.2-11 /
+    versionCode 33. The expand panel now has three animation speeds
+    (Fast / Normal / Elegant): the upstream spring(MediumBouncy,
+    StiffnessLow) entrance took roughly 600 ms to settle; Normal is a
+    300 ms tween (about half), Fast is 140 ms and Elegant keeps the
+    original spring. Exit animation and the delay before removing the
+    overlay window follow the same setting. Both the settings screen
+    and the floating panel itself can switch it, writing the same
+    expand_panel_animation_speed preference; the panel subscribes to
+    the preference flow so the change applies immediately.
+    The eight panel slots can now hold shortcuts as well as apps: two
+    new per-slot keys (expand_panel_target_<i> / expand_panel_label_<i>)
+    store the Intent URI and display label, mutually exclusive with the
+    existing package-name slot. An empty slot or a long press opens a
+    small chooser (app / shortcut / clear). The settings screen reuses
+    ShortcutCatalog and ShortcutItemList including search, LuanMing
+    Drawer collections and ACTION_CREATE_SHORTCUT pickers. The floating
+    panel runs inside the accessibility service and has no
+    ActivityResultRegistryOwner, so it uses a launcher-free picker that
+    lists only directly launchable entries. Launching a panel shortcut
+    is gated by WeChatGuard.isProtectedForeground(); WeChatGuard.kt was
+    not touched. The backup allowlist was widened to ^expand_panel_,
+    covering the animation key and every slot key (10 representative
+    key names verified statically). No new permission, component,
+    accessibility capability or sensitive API was added. The feature
+    plan grew from 28 to 32 steps (1 new add_file for
+    ExpandPanelSlotChoiceDialog.kt and 3 new patch_file steps for
+    ExpandPanelSettings.kt / ExpandPanelContent.kt / ShortcutsGrid.kt;
+    23 base / 31 staged copies). Verification: clean upstream replay
+    (42 / 4 / 32 items), verify_wechat_safe.py ALL PASS (10 items),
+    idempotence (0 / 42, 0 / 4, 0 / 32), --undo / re-apply with exact
+    version rollback, four upstream-drift ABORT tests (including the
+    newly added add_file and patch_file steps), and byte-for-byte
+    equality across 119 files. assembleRelease succeeded with zero
+    errors; the APK is 1,773,670 bytes with one dex, v2-signed by the
+    same local debug keystore; the packaged accessibility configuration
+    still has all four capability bits at 0x0 and accessibilityFlags 0x1.
+
+19. A twelfth build was produced on 2026-11-07 as version 5.2.2-12 /
+    versionCode 34. Six "reverse swipe" trigger slots were added: Up-then-down
+    and Down-then-up on the left / right edges, Left-then-right and
+    Right-then-left on the bottom edge (two slots per edge per segment,
+    18 new preference keys in total). A new self-contained tracker
+    (ReversalSwipeTracker.kt) reads only MotionEvent rawX / rawY and
+    eventTime within one touch session: first leg >= 80 px, return leg
+    >= 60 px, total duration <= 1000 ms, cross-axis drift <= 0.6 x the
+    main travel. No new permission, no accessibility capability bit, no
+    window-content read, no screenshot and no gesture injection.
+    The reversal check runs first in ACTION_UP and consumes the event, so
+    it cannot fall through to tap / ordinary swipe / double-swipe handling;
+    it also clears the cross-session pending direction. The new chain is
+    armed only when at least one reversal slot of that segment has an
+    action configured - both new slots default to NONE, so existing users
+    see no behaviour change. While armed, a meaningful finger movement
+    cancels the 200 ms long-press timer so a long-press action cannot fire
+    before the return leg completes; on an armed segment long-press-plus-
+    swipe yields priority to reversal gestures. The gesture list grew from
+    9 to 11 slots: TAP_SLOT_START 6 -> 8, slotOfTap 6/7/8 -> 8/9/10,
+    gestureKeys (0..8) -> (0..10), EDGE_KEYS 9 -> 11 keys per segment,
+    and the configured-gesture counter includes both new slots. Four new
+    labels were added to each of values/ and values-en/ strings.xml.
+    The 18 keys reuse the <edge>[_segment]_swipe_ prefix and are already
+    covered by the existing DataConfigManager export allowlist; no regex
+    change was needed. Dispatch still goes through the existing
+    performAction chain, keeping WeChatGuard and FeatureActionGuard intact.
+    Template: 9 add_file / 23 patch_file / 1 bump_version = 33 steps
+    (23 base / 32 staged copies). Verification: clean upstream replay
+    (42 / 4 / 33), verify_wechat_safe.py ALL PASS (10 items), idempotence,
+    --undo / re-apply with exact version rollback, upstream drift ABORT
+    tests, byte-for-byte equality, and a release build whose packaged
+    accessibility configuration still has all four capability bits at
+    0x0 and accessibilityFlags 0x1. See DEVLOG-5.2.2-12.md for details.
+    NOTE: the long-press timer cancellation described above was found to
+    disable the long-press-plus-swipe slots; it was reworked in 5.2.2-13
+    (item 20 below).
+
+20. A thirteenth build was produced on 2026-11-07 as version 5.2.2-13 /
+    versionCode 35. It fixes a regression shipped in 5.2.2-12: on any
+    segment with a reversal gesture configured, cancelling the 200 ms
+    long-press timer also disabled all four "long-press plus swipe" slots,
+    which silently fell through to an ordinary swipe. The timer is no
+    longer cancelled. It now only provides haptic feedback and, when the
+    segment has no long-press-swipe action configured and the finger has
+    not moved meaningfully, dispatches the plain long-press gesture.
+    ACTION_MOVE records the down time, the first meaningful movement time
+    and the last movement time; ACTION_UP decides once, in order:
+    reversal -> long-press-plus-swipe -> ordinary swipe -> tap.
+    A new global switch "swipe_then_hold" in the trigger-area settings
+    selects the physical order of the combined gesture: off (default)
+    means hold for at least 200 ms first and then swipe; on means swipe
+    first and then hold for at least 200 ms before lifting. Reversal
+    gestures keep priority in both modes. Four alternative labels per
+    language (for example "Swipe up then hold") are selected at runtime
+    in the gesture list; the plain long-press and reversal labels are
+    unchanged. The new preference key was added to the explicit
+    TRIGGER_AREA_SWITCH_KEYS allowlist so configuration export and
+    restore keep it. No new permission, no accessibility capability
+    change, no window-content read, no screenshot, no gesture injection;
+    WeChatGuard and FeatureActionGuard are untouched.
+    Template: 9 add_file / 23 patch_file / 1 bump_version = 33 steps
+    (23 base / 32 staged copies). Verification: clean upstream replay
+    (42 / 4 / 33), verify_wechat_safe.py ALL PASS (10 items), idempotence,
+    --undo / re-apply with exact version rollback, upstream drift ABORT,
+    byte-for-byte equality and a release build whose packaged
+    accessibility configuration still has all four capability bits at
+    0x0 and accessibilityFlags 0x1. See DEVLOG-5.2.2-13.md for details.
+
+21. A sixteenth build was produced on 2026-11-08 as version 5.2.2-16 /
+    versionCode 38. It is rebuilt from the 5.2.2-13 baseline: all other
+    features introduced in 5.2.2-14 and 5.2.2-15 (sound and message
+    feedback, disabling gestures on the home screen or system UI,
+    priority over system gestures, direct-to-target shortcut launching
+    and deferred feedback) were reverted and are NOT included.
+    Three formerly hardcoded behaviour parameters are now adjustable:
+    swipe threshold (80 px, range 30-160), double-tap timeout (300 ms,
+    range 100-500) and hold timeout (200 ms, range 100-600). Defaults are
+    byte-for-byte equivalent to 5.2.2-13, so existing users see no change.
+    Sliders persist only on release and refresh the service settings
+    snapshot immediately. Four global preference keys
+    (swipe_threshold_px, double_tap_timeout_ms, hold_timeout_ms,
+    trigger_on_threshold) were added to the explicit
+    TRIGGER_AREA_SWITCH_KEYS allowlist so export and restore keep them.
+    The "trigger on threshold" switch was repaired rather than removed:
+    the 5.2.2-14 implementation set its short-circuit flag even when the
+    resolved slot had no action, which made the whole swipe do nothing;
+    it excluded an entire segment whenever a reversal or long-press
+    swipe was configured, which silently disabled the switch on exactly
+    the segments this fork is built around; and it judged direction from
+    a single instantaneous delta, mis-firing on diagonal swipes. The new
+    code resolves the slot first and fires only when the action is not
+    NONE, the main axis is at least 1.5x the cross axis, and the direction
+    cannot be part of a combined gesture. Long-press swipes are excluded
+    per direction; reversals are excluded per axis (vertical on the left
+    and right edges, horizontal on the bottom edge). With double swipe
+    enabled only the second same-direction swipe fires early. All other
+    cases fall back to the 5.2.2-13 ACTION_UP decision chain unchanged.
+    The settings card uses its own AnimatedVisibility block so two
+    fillMaxWidth cards cannot overlap. No new permission, no accessibility
+    capability change, no window-content read, no screenshot, no gesture
+    injection; WeChatGuard and FeatureActionGuard are untouched.
+    This sixteenth build was still pinned to upstream commit 9f76cd6
+    (5.2.2); the 5.3.0 baseline upgrade follows in item 22 below.
+    Template: 9 add_file / 23 patch_file / 1 bump_version = 33 steps
+    (23 base / 32 staged copies). See DEVLOG-5.2.2-16.md for details.
+
+
+22. A seventeenth build was produced on 2026-11-08 as version 5.3.0-17 /
+    versionCode 39. The baseline was moved from upstream 5.2.2 / commit
+    9f76cd6 to upstream 5.3.0 / commit 0ee073de (2026-11-07). Upstream
+    itself removed the music panel and mini player, the task panel, the
+    compass clock and screen translation, together with their enum values,
+    executor branches, manifest permissions, Media3/Coil/Guava
+    dependencies, strings and the onKeyEvent override. It archived the
+    deleted sources under archive/removed-features/, which this template
+    now deletes wholesale because that archive still contains an
+    accessibility_service_config.xml with all four sensitive capability
+    flags set to true and the old screen-reading / screenshot code.
+    The trimming layer was reduced from 37 to 23 steps: 16 now-obsolete
+    actions were removed (the 5.2.2-8 bulk deletion plus its 12 whole-file
+    patches, the TranslationOverlayManager stub, the translate gesture
+    no-op and the onKeyEvent isolation). Two steps were added: delete the
+    archive, and restore the three capability attributes that 5.3.0
+    dropped so all four are again explicitly false (5.3.0 still declares
+    canPerformGestures="true"). Every iron-rule trim is retained: Shizuku
+    UserService/AIDL, the ShizukuManager and FreeformAppLauncher stubs,
+    the four capability flags, flagRetrieveInteractiveWindows, the
+    shizuku-provider / hidden-api-bypass dependencies, the ShizukuProvider
+    component and both WeChatGuard isolation hooks. The verifier STUB_MAP
+    drops from four entries to three.
+    The feature layer remains 33 steps: all 23 bases were re-captured from
+    the 5.3.0 tree after trim+addon, and the 32 staged copies were ported
+    with a three-way merge that keeps every 5.2.2-16 feature while taking
+    all upstream changes. Both strings.xml files were rebuilt by resource
+    name difference because upstream had deleted whole blocks of old
+    strings; the ActionSelectionDialog filter no longer references the
+    deleted GestureAction.TRANSLATE enum. The whole 32-file feature layer
+    has zero references to any upstream-removed feature. Kotlin release
+    compilation passed. No feature was reverted; the three adjustable
+    thresholds, the "fire on threshold crossing" fix, reversal swipes,
+    the long-press/slide order switch, shortcuts, the LuanMing Drawer and
+    the expandable panel are all present. The version scheme now follows
+    the upstream prefix (5.3.0) while our revision number keeps increasing
+    monotonically (17) and versionCode 39 keeps covering-over-install
+    ordering. See DEVLOG-5.3.0-17.md for the full record.
+
+23. An eighteenth build was produced on 2026-11-08 as version 5.3.0-18 /
+    versionCode 40. Three permission "go to settings" actions were fixed.
+    Upstream already called startActivity() in all three places, but the
+    "start service" button and the accessibility "grant" row started a
+    500 ms permission poll BEFORE opening the settings screen; when that
+    poll's first frame reported the permission as already granted (a stale
+    service instance or a lagging Settings.Secure string), it immediately
+    called bringAppToFront() and pulled the just-opened settings page back
+    to the foreground, so the tap appeared to do nothing. The order is now
+    "open settings first, start monitoring second", and startPermissionMonitor()
+    only brings the app forward on a genuine ungranted -> granted transition.
+    A shared openSystemSettings() helper now adds FLAG_ACTIVITY_NEW_TASK,
+    tries each candidate page, catches ActivityNotFoundException and
+    SecurityException, and finally falls back to the application details
+    page; no onRequest handler uses activity?.startActivity() any more, so
+    a non-Activity context can no longer silently swallow the tap.
+    The battery optimization row now opens the system battery optimization
+    LIST page via ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS; the old
+    ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS direct request dialog is
+    kept only as a second-level ROM fallback. The overlay and query-all-
+    packages rows use the same helper. The notification permission still
+    uses its ActivityResultLauncher.
+    Only two existing feature-layer patch files changed; the feature layer
+    remains 33 steps. No new permission, no accessibility capability change,
+    no new preference key, and no change to the backup whitelist. See
+    DEVLOG-5.3.0-18.md for the full record.
+
+24. A nineteenth build was produced on 2026-11-08 as version 5.3.0-19 /
+    versionCode 41. The hold timeout once again fires actions when it
+    expires instead of only on lift. Build 5.2.2-13 moved all long-press
+    adjudication into ACTION_UP to avoid conflicts between reversal
+    swipes and long-press swipes, leaving the timer responsible only for
+    haptics: as soon as ANY direction on a segment had a long-press
+    swipe configured, holdSwipeConfigured suppressed the timeout
+    dispatch for the whole segment, so even a motionless pure long press
+    waited for lift. hold_timeout_ms still controlled the delay and the
+    pause criteria, but users correctly perceived it as "not working".
+    The timer now adjudicates on expiry: when the finger has not formed
+    a swipe and the pure long-press slot holds an action, that action
+    fires immediately; an empty slot leaves the time to combined
+    gestures decided on ACTION_UP. With "Swipe first, then hold" enabled,
+    every meaningful main-axis move reschedules the pause timeout, so a
+    long-press swipe fires once the finger stops for the timeout;
+    reversal-axis directions and the first leg of a double swipe are
+    protected from firing early. The default "Hold first, then swipe"
+    still requires ACTION_UP because the swipe must finish before the
+    combined gesture can be identified. One long-press vibration per
+    touch, ACTION_UP short-circuits an already fired timeout, and
+    ACTION_CANCEL removes the timer.
+    Behavioural trade-off: if a segment configures BOTH a pure long
+    press and a long-press swipe, the pure long press wins on timeout;
+    leave the long-press slot empty for full combined gestures. The
+    in-app Chinese and English notes document this.
+    Only the detector and two string resources changed; the feature
+    layer remains 33 steps. No new permission, no accessibility
+    capability change, no new preference key, and no change to the
+    backup whitelist. See DEVLOG-5.3.0-19.md for the full record.
+
+25. A twentieth build was produced on 2026-11-08 as version 5.3.0-20 /
+    versionCode 42. The user required that BOTH long-press orderings be
+    driven by the hold timeout: "any gesture involving a long press
+    needs a timeout", with no dependence on lifting the finger.
+    Build 5.3.0-19 still left the default "Hold first, then swipe" mode
+    to ACTION_UP, so that mode continued to require an explicit lift.
+    A holdBeforeArmed flag now records that the timeout confirmed the
+    hold phase when the finger has not formed a swipe and the pure
+    long-press slot is empty. Once that flag is set, an ACTION_MOVE
+    whose main-axis travel reaches the swipe threshold with a stable
+    direction (main axis at least 1.5x the cross axis) dispatches the
+    long-press swipe immediately, without waiting for ACTION_UP. Empty
+    slots are not dispatched and remain available to normal swipes.
+    A single fireHoldSwipe() helper is shared by the pause-timeout
+    callback in "Swipe first, then hold" mode and by this MOVE path.
+    The blanket reversal-axis return in the timeout callback was
+    removed: dispatch is now decided by whether that direction has a
+    long-press swipe action configured, so long-press swipes on the
+    reversal axis are no longer silently swallowed. The first leg of
+    a double swipe still only records its direction.
+    DOWN and ACTION_CANCEL reset the new state; one long-press
+    vibration per touch, ACTION_UP short-circuits anything already
+    dispatched, and ACTION_CANCEL removes the timer. When the default
+    mode starts swiping before the timeout expires there was no prior
+    hold, so ACTION_UP still adjudicates it as a normal swipe.
+    Only the detector and two string resources changed; the feature
+    layer remains 33 steps. No new permission, no accessibility
+    capability change, no new preference key, and no change to the
+    backup whitelist. See DEVLOG-5.3.0-20.md for the full record.
+
+26. A twenty-first build was produced on 2026-11-08 as version 5.3.0-21 /
+    versionCode 43. The user reported that the vibration feedback block in
+    the trigger-area settings looked different from the other switches in
+    that same section, and asked for a consistent style. The cause was
+    that VibrationFeedbackCard (added in an earlier feature layer) drew
+    its own header row: a smaller semi-bold title, no 16dp/8dp padding,
+    and a plain material3 Switch, whereas every neighbouring switch uses
+    GestureSettingsSwitchItem (bodyLarge title, bodySmall subtitle,
+    16dp/8dp padding and the application-wide AppSwitch tuned for dark
+    theme contrast). Its radio options also put the button on the left,
+    hard-indented descriptions by 48dp and highlighted the strength label
+    in primary/semi-bold, so the whole block read as a separate module.
+    The main row now calls GestureSettingsSwitchItem directly. Both mode
+    rows reproduce that same layout (bodyLarge title with a
+    bodySmall/onSurfaceVariant subtitle on the left, RadioButton at the
+    row end, padding(16.dp, 8.dp)); the two standalone description texts
+    became those subtitles. The strength label uses bodyLarge/onSurface
+    and both it and the slider carry padding(horizontal = 16.dp) so they
+    line up with the rows above. No behaviour changed: master switch,
+    system/custom modes, the 1..255 strength slider, preview on release,
+    preference keys, the export whitelist and the service-side vibration
+    entry point are all untouched. Only FeatureControls.kt (an add_file
+    step in the feature layer) changed. No new permission, no
+    accessibility capability change and no new preference key.
+    See DEVLOG-5.3.0-21.md for the full record.
+
+27. A twenty-second build was produced on 2026-11-08 as version 5.3.0-22 /
+    versionCode 44. A full read-only audit of power consumption and gesture
+    responsiveness (AUDIT-5.3.0-21-performance.md) found a hidden chain:
+    every gesture increments a statistics counter stored in the same
+    gestureDataStore, which emitted an identical GestureSettingsState and
+    made the service re-parse the whole preference set and destroy/rebuild
+    every edge overlay view on the main thread. The first batch of five
+    behaviour-neutral improvements was applied:
+    (1) gestureSettingsFlow() now uses distinctUntilChanged(), so writes
+        that do not change the parsed state no longer trigger a rebuild;
+    (2) the five per-slot preference maps are collected in a single pass
+        over Preferences instead of seven full scans, with identical
+        filtering semantics;
+    (3) the avoidKeyboardOverlap early return moved to the entry of
+        checkKeyboardVisibility(), so getWindows() is no longer called on
+        every window event when that option is off;
+    (4) readPanelOptions() reuses the in-memory GestureSettingsState
+        already passed to performAction() instead of a main-thread
+        runBlocking read of the whole preference set on every panel show;
+    (5) the launch-block flow is de-duplicated and the battery broadcast
+        only drives the back-tap detector when the charging-pause option
+        is enabled (isCharging is still updated; no dynamic receiver
+        registration was introduced).
+    Only three Kotlin files changed, all patch_file steps in the feature
+    layer. Gesture recognition semantics (dual-mode hold timeout, swipe
+    threshold and early trigger, reversal swipe state machine), the four
+    accessibility capability flags, WeChatGuard / FeatureActionGuard,
+    preference keys and the export whitelist are untouched. No new
+    permission and no new resident listener. The user confirmed the
+    back-tap feature is normally off, so BackTapDetector.kt was deliberately
+    left unchanged: no wake-lock timeout, no default-mode change and no
+    sensor sampling-rate change. See DEVLOG-5.3.0-22.md for the full record.
+
+28. A twenty-third build was produced on 2026-11-09 as version 5.3.0-23 /
+    versionCode 45. The static "Trigger area preview" phone thumbnail on the
+    main gesture settings screen was removed at the user's request: it only
+    drew a 110x170dp mock-up from the current values, and none of the two
+    call sites passed any onLeftEdgeClick / onRightEdgeClick /
+    onBottomEdgeClick callback, so it was neither interactive nor
+    informative. The import and both single-column / two-column call blocks
+    were removed from GestureSettingsScreen.kt (one patch_file step).
+    components/GesturePreview.kt is deliberately kept as an upstream file
+    outside all template layers (R8 removes the unreferenced class), and the
+    gesture_preview_title string resources are kept because that file still
+    references them; deleting the resources would break compilation.
+    EdgePreview in the per-edge configuration screens is untouched: it
+    redraws in real time while the width / position / segment sliders move.
+    The real on-screen preview the user asked for already exists and is
+    unchanged: hideOverlay defaults to false, so the service gives the real
+    edge views alpha 0.6 with #40FF0000 for enabled segments and #40888888
+    for disabled ones, updating live; the "Hide overlay" switch controls it.
+    No preference key, export whitelist entry, service-layer behaviour,
+    gesture-recognition semantics or accessibility capability flag changed.
+    See DEVLOG-5.3.0-23.md for the full record.
+
+29. A twenty-fourth build was produced on 2026-11-09 as version 5.3.0-24 /
+    versionCode 46. A Quick Settings tile was added at the user's request:
+    the action list entry named "Quick settings" is only
+    GLOBAL_ACTION_QUICK_SETTINGS (it pulls down the notification shade) and
+    the app previously had no tile at all. The new exported TileService reads
+    and writes the existing gesture_enabled master switch, with no new
+    preference key and no change to the service layer; the existing settings
+    flow rebuilds or removes the edge views automatically. Three states:
+    accessibility not granted => INACTIVE and a tap opens the system
+    accessibility settings page without writing the key; granted + on =>
+    ACTIVE; granted + off => INACTIVE. A long press uses
+    ACTION_QS_TILE_PREFERENCES to open the main settings screen. Active-mode
+    (ACTIVE_TILE) plus requestListeningState() means no Flow subscription, no
+    polling, no broadcast receiver and no resident listener. Since Android 14
+    (targetSdk 34+) the tile must use the PendingIntent overload with
+    FLAG_ACTIVITY_NEW_TASK; the jump to system settings keeps the existing
+    candidate fallback chain. Verified beforehand: turning the master switch
+    off only removes the edge views and does not disable the accessibility
+    service, so the tile can be toggled back on without re-authorisation.
+    BIND_QUICK_SETTINGS_TILE is a service permission attribute, not a
+    uses-permission: the permission list is byte-for-byte unchanged, as are
+    the four accessibility capability flags, flags=0x1, queries, preference
+    keys, export whitelist and all gesture-recognition semantics. The tile
+    never executes a gesture action, reads window content or touches WeChatGuard.
+    See DEVLOG-5.3.0-24.md for the full record.
+
+30. A twenty-fifth build was produced on 2026-11-09 as version 5.3.0-25 /
+    versionCode 47. At the user's request the three animation-speed chips
+    (fast / normal / elegant) were removed from the top of the pop-up expand
+    panel; the equivalent selector in the settings screen is kept and still
+    writes the same preference key, while the panel only reads it. The panel
+    opening animation was rebuilt after the drawer animation of the user's
+    LuanMing Drawer app. Previously the card only slid in from outside by
+    100 percent of its own height, with no fade and no scale; the fast and
+    normal options used a tween and the elegant option used a bouncy spring,
+    so the three options had three different motion languages, and the fixed
+    dismiss delays did not match the actual durations. The drawer uses a
+    twenty-percent translate, a 0.92 to 1.0 scale, an alpha fade and a
+    decelerate-quint interpolator. The new enter transition combines a
+    twenty-percent slide with fadeIn and scaleIn under a quint-out easing,
+    and the exit transition combines the same three in reverse under a
+    quint-in easing; the fade duration is 0.8 times the slide duration.
+    The three options now differ only in duration: 150/280/420 ms entering,
+    110/200/300 ms exiting, with dismiss delays of 130/220/320 ms. The
+    nine-position direction logic is unchanged, and the durations live in
+    the ExpandPanelAnimationSpeed enum. Only four Kotlin files and two descriptive strings changed;
+    the feature plan still has 35 steps, all base copies are untouched, and
+    the manifest, both string resources, the permission list, the four
+    accessibility capability flags, flags=0x1, queries, the service layer
+    and all gesture-recognition semantics are byte-for-byte unchanged.
+    See DEVLOG-5.3.0-25.md for the full record.
+
+31. A twenty-sixth build was produced on 2026-11-10 as version 5.3.0-26 /
+    versionCode 48. The user set the hold timeout to its 100 ms minimum and
+    still found swipe-then-hold less responsive than a competing app whose
+    hold time is 200 ms. Code review showed that our hold timeout measures
+    how long the finger stays still rather than total elapsed hold time, that
+    every substantive movement in swipe-first mode rescheduled the timer so
+    small finger tremors kept restarting it, and that in the default
+    hold-first mode a swipe performed before the hold made the timeout
+    return without dispatching, falling back to ACTION_UP. Under the
+    confirmed plan A, swipe-first mode now starts the timeout exactly once,
+    at the first frame where the swipe threshold is reached and the main
+    axis is at least 1.5 times the cross axis; the direction is locked at
+    that moment and later finger movement no longer reschedules the timer,
+    so total latency is time-to-threshold plus the timeout. Dispatch uses
+    the locked direction, a single retry is kept for double-swipe, and the
+    movement epsilon was raised from 3 px to 8 px. The default hold-first
+    path, the holdBeforeArmed logic, the ACTION_UP fallback, reversal
+    swipes, early threshold firing, the double-tap window, vibration and
+    both safety guards are byte-for-byte unchanged. One Kotlin file and two
+    descriptive strings in each language changed; the feature plan still
+    has 35 steps, all base copies are untouched, and the manifest, the
+    permission list, the four accessibility capability flags, flags=0x1,
+    queries and the service layer are unchanged. See DEVLOG-5.3.0-26.md.
+
+Non-negotiable requirement (iron rule)
+--------------------------------------
+This derivative must not cause its user to be risk-controlled or banned by
+WeChat. Every rebuild MUST pass verify_wechat_safe.py before the APK is built
+or distributed. A FAIL result blocks the build.
+
+Distribution obligations (AGPL sections 5 and 6)
+------------------------------------------------
+If you distribute a modified APK (including a GitHub release or sending the
+APK to another person), you MUST also make the complete machine-readable
+Corresponding Source available under the same AGPL-3.0-or-later license,
+retain this NOTICE and the upstream copyright, and keep the modification
+records above. Purely private, non-distributed local use does not trigger
+section 6 distribution duties, but section 5 licensing still applies.
+
+This template directory contains only the trimming rules, scripts and
+newly written replacement implementations. It does NOT contain a copy of the
+upstream source tree.

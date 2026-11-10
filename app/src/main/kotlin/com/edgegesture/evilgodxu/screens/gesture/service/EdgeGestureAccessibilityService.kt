@@ -31,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -40,6 +41,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import rikka.shizuku.Shizuku
+import com.edgegesture.evilgodxu.util.WeChatGuard
 
 class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGestureDetector.GestureCallback {
 
@@ -116,7 +118,11 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
             isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                     status == BatteryManager.BATTERY_STATUS_FULL ||
                     plugged != 0
-            updateBackTapPauseState()
+            // 【5.3.0-22 E7】只有「充电时暂停背面双击」开启时才需要驱动检测器。
+            // 开关关闭时 updateBackTapPauseState() 本来也只会走 resume 分支，
+            // 跳过它可以避免每次电量广播都触碰背面双击检测器；isCharging
+            // 仍然照常更新，之后用户打开开关时 startSettingsFlow 会补一次判定。
+            if (settings.backTapPauseOnCharging) updateBackTapPauseState()
         }
     }
 
@@ -188,6 +194,9 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // [EG-ADDON:BEGIN:service_connected]
+        com.edgegesture.addon.AddonRegistry.onServiceConnected(this)
+        // [EG-ADDON:END:service_connected]
         weakInstance = java.lang.ref.WeakReference(this)
 
         // 重置连续失败计数，每次服务重新连接都从头开始
@@ -239,7 +248,10 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     }
 
     private fun startLaunchBlockFlow() {
+        // 【5.3.0-22 E7】launchBlockFlow() 每次发射都要做一次 JSON 反序列化，
+        // 去重后与其它 DataStore 写入引发的重复发射不再重复解析。
         launchBlockFlowJob = launchBlockFlow()
+            .distinctUntilChanged()
             .flowOn(Dispatchers.IO)
             .onEach { state ->
                 launchBlockState = state
@@ -302,7 +314,9 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
                 settings,
                 s.launchAppTargets[GestureSettingsKeys.BACK_TAP_ACTION.name],
                 s.launchAppFreeform[GestureSettingsKeys.BACK_TAP_ACTION.name] == true,
-                s.remindMinutes[GestureSettingsKeys.BACK_TAP_ACTION.name]
+                s.remindMinutes[GestureSettingsKeys.BACK_TAP_ACTION.name],
+                s.shortcutTargets[GestureSettingsKeys.BACK_TAP_ACTION.name]
+                    ?: s.legacyShortcutTarget
             )
         }.also {
             it.setMode(s.backTapMode)
@@ -317,6 +331,12 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        WeChatGuard.noteForeground(event?.packageName?.toString())
+        if (WeChatGuard.shouldSkip(event?.packageName)) return
+        // [EG-ADDON:BEGIN:accessibility_event]
+        com.edgegesture.addon.AddonRegistry.dispatchEvent()
+        // [EG-ADDON:END:accessibility_event]
+
         actionExecutor.onAccessibilityEvent(event)
 
         event?.let {
@@ -497,6 +517,11 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     // 该方式能即时响应 TYPE_WINDOWS_CHANGED 事件，WindowInsets 更新有延迟。
     // 兜底使用已附着的边缘视图的 WindowInsets，适配 getWindows() 为空的情况。
     private fun checkKeyboardVisibility() {
+        // 【5.3.0-22 E3】未开启「避免输入法遮挡」时，updateKeyboardState()
+        // 本来就会直接 return，无需任何窗口查询。原先这个早退写在链路末端，
+        // 导致每个 TYPE_WINDOW_STATE_CHANGED / TYPE_WINDOWS_CHANGED 事件都
+        // 白跑一次 getWindows() 跨进程调用 + 窗口列表遍历。
+        if (!settings.avoidKeyboardOverlap) return
         // 方法1：通过 AccessibilityService.getWindows() 快速确认键盘可见
         // 注意：此方法在部分设备上可能不返回 IME 窗口，因此仅用于正向确认，不作为否定判断依据
         val windowList = windows
@@ -628,8 +653,16 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
         return pm.isInteractive
     }
 
-    override fun onGestureAction(action: GestureAction, launchAppTarget: String?, useFreeform: Boolean, remindMinutes: Int?) {
-        actionExecutor.performAction(action, settings, launchAppTarget, useFreeform, remindMinutes)
+    override fun onGestureAction(
+        action: GestureAction,
+        launchAppTarget: String?,
+        useFreeform: Boolean,
+        remindMinutes: Int?,
+        shortcutTarget: String?
+    ) {
+        actionExecutor.performAction(
+            action, settings, launchAppTarget, useFreeform, remindMinutes, shortcutTarget
+        )
     }
 
     private suspend fun loadSettings() {

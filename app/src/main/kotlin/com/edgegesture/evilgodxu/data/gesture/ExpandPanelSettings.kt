@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-// 扩展面板快捷方式存储键
+// 扩展面板槽位：应用包名 / 快捷方式目标。二者互斥，一个槽位只存一种。
 object ExpandPanelSettingsKeys {
     private const val PREFIX = "expand_panel_shortcut_"
 
@@ -24,6 +24,23 @@ object ExpandPanelSettingsKeys {
     val SHORTCUT_8 = stringPreferencesKey("${PREFIX}8")
 
     val ALL_KEYS = listOf(SHORTCUT_1, SHORTCUT_2, SHORTCUT_3, SHORTCUT_4, SHORTCUT_5, SHORTCUT_6, SHORTCUT_7, SHORTCUT_8)
+}
+
+// 【EG-FEATURE 5.2.2-11】槽位快捷方式目标（Intent URI）与展示名，按槽位独立
+object ExpandPanelTargetKeys {
+    private const val PREFIX = "expand_panel_target_"
+    val ALL_KEYS: List<Preferences.Key<String>> =
+        (1..8).map { stringPreferencesKey("$PREFIX$it") }
+
+    fun forSlot(index: Int): Preferences.Key<String>? = ALL_KEYS.getOrNull(index)
+}
+
+object ExpandPanelLabelKeys {
+    private const val PREFIX = "expand_panel_label_"
+    val ALL_KEYS: List<Preferences.Key<String>> =
+        (1..8).map { stringPreferencesKey("$PREFIX$it") }
+
+    fun forSlot(index: Int): Preferences.Key<String>? = ALL_KEYS.getOrNull(index)
 }
 
 // 扩展面板快捷方式小窗启动开关存储键
@@ -42,29 +59,40 @@ object ExpandPanelFreeformKeys {
     val ALL_KEYS = listOf(FREEFORM_1, FREEFORM_2, FREEFORM_3, FREEFORM_4, FREEFORM_5, FREEFORM_6, FREEFORM_7, FREEFORM_8)
 }
 
-// 扩展面板快捷方式状态
+// 扩展面板槽位状态
 data class ExpandPanelShortcutsState(
     val shortcuts: List<String?> = List(8) { null },
-    val freeformFlags: List<Boolean> = List(8) { false }
+    val freeformFlags: List<Boolean> = List(8) { false },
+    val shortcutUris: List<String?> = List(8) { null },
+    val shortcutLabels: List<String?> = List(8) { null }
 )
 
-// 扩展面板快捷方式数据流
+// 扩展面板槽位数据流
 fun Context.expandPanelShortcutsFlow(): Flow<ExpandPanelShortcutsState> = gestureDataStore.data.map { prefs ->
-    val shortcuts = ExpandPanelSettingsKeys.ALL_KEYS.map { key ->
-        prefs[key]
-    }
-    val freeformFlags = ExpandPanelFreeformKeys.ALL_KEYS.map { key ->
-        prefs[key] ?: false
-    }
-    ExpandPanelShortcutsState(shortcuts = shortcuts, freeformFlags = freeformFlags)
+    val uris = ExpandPanelTargetKeys.ALL_KEYS.map { key -> prefs[key] }
+    ExpandPanelShortcutsState(
+        // 快捷方式优先：即便旧数据里残留包名，也一律按快捷方式槽位解释
+        shortcuts = ExpandPanelSettingsKeys.ALL_KEYS.mapIndexed { index, key ->
+            if (uris.getOrNull(index) != null) null else prefs[key]
+        },
+        freeformFlags = ExpandPanelFreeformKeys.ALL_KEYS.map { key -> prefs[key] ?: false },
+        shortcutUris = uris,
+        shortcutLabels = ExpandPanelLabelKeys.ALL_KEYS.map { key -> prefs[key] }
+    )
 }
 
-// 保存单个快捷方式
+// 保存应用：清掉该槽位的快捷方式目标。packageName == null 表示清空整个槽位。
 suspend fun Context.saveExpandPanelShortcut(index: Int, packageName: String?) = withContext(Dispatchers.IO) {
     val key = ExpandPanelSettingsKeys.ALL_KEYS.getOrNull(index) ?: return@withContext
+    val target = ExpandPanelTargetKeys.forSlot(index)
+    val label = ExpandPanelLabelKeys.forSlot(index)
     gestureDataStore.edit { prefs ->
+        if (target != null) prefs.minusAssign(target)
+        if (label != null) prefs.minusAssign(label)
         if (packageName == null) {
             prefs.minusAssign(key)
+            val freeform = ExpandPanelFreeformKeys.ALL_KEYS.getOrNull(index)
+            if (freeform != null) prefs.minusAssign(freeform)
         } else {
             prefs[key] = packageName
         }
@@ -83,28 +111,59 @@ suspend fun Context.saveExpandPanelShortcutFreeform(index: Int, enabled: Boolean
     }
 }
 
-// 重置所有快捷方式
-suspend fun Context.resetExpandPanelShortcuts() = withContext(Dispatchers.IO) {
+// 【EG-FEATURE 5.2.2-11】保存快捷方式目标：清掉该槽位的应用包名与小窗开关
+suspend fun Context.saveExpandPanelTarget(index: Int, uri: String, label: String) = withContext(Dispatchers.IO) {
+    val target = ExpandPanelTargetKeys.forSlot(index) ?: return@withContext
+    val name = ExpandPanelLabelKeys.forSlot(index) ?: return@withContext
     gestureDataStore.edit { prefs ->
-        ExpandPanelSettingsKeys.ALL_KEYS.forEach { key ->
-            prefs.minusAssign(key)
-        }
-        ExpandPanelFreeformKeys.ALL_KEYS.forEach { key ->
-            prefs.minusAssign(key)
-        }
+        val app = ExpandPanelSettingsKeys.ALL_KEYS.getOrNull(index)
+        if (app != null) prefs.minusAssign(app)
+        val freeform = ExpandPanelFreeformKeys.ALL_KEYS.getOrNull(index)
+        if (freeform != null) prefs.minusAssign(freeform)
+        prefs[target] = uri
+        prefs[name] = label
     }
 }
 
-// 清理指定包名的快捷方式（应用卸载时调用）
+// 清空单个槽位（应用 / 快捷方式 / 小窗开关全部移除）
+suspend fun Context.clearExpandPanelSlot(index: Int) = withContext(Dispatchers.IO) {
+    val app = ExpandPanelSettingsKeys.ALL_KEYS.getOrNull(index)
+    val freeform = ExpandPanelFreeformKeys.ALL_KEYS.getOrNull(index)
+    val target = ExpandPanelTargetKeys.forSlot(index)
+    val label = ExpandPanelLabelKeys.forSlot(index)
+    gestureDataStore.edit { prefs ->
+        if (app != null) prefs.minusAssign(app)
+        if (freeform != null) prefs.minusAssign(freeform)
+        if (target != null) prefs.minusAssign(target)
+        if (label != null) prefs.minusAssign(label)
+    }
+}
+
+// 重置所有槽位
+suspend fun Context.resetExpandPanelShortcuts() = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        ExpandPanelSettingsKeys.ALL_KEYS.forEach { key -> prefs.minusAssign(key) }
+        ExpandPanelFreeformKeys.ALL_KEYS.forEach { key -> prefs.minusAssign(key) }
+        ExpandPanelTargetKeys.ALL_KEYS.forEach { key -> prefs.minusAssign(key) }
+        ExpandPanelLabelKeys.ALL_KEYS.forEach { key -> prefs.minusAssign(key) }
+    }
+}
+
+// 清理指定包名的槽位（应用卸载时调用）
 suspend fun Context.clearExpandPanelShortcut(packageName: String) = withContext(Dispatchers.IO) {
     gestureDataStore.edit { prefs ->
         ExpandPanelSettingsKeys.ALL_KEYS.forEachIndexed { index, key ->
             if (prefs[key] == packageName) {
                 prefs.minusAssign(key)
                 val freeformKey = ExpandPanelFreeformKeys.ALL_KEYS.getOrNull(index)
-                if (freeformKey != null) {
-                    prefs.minusAssign(freeformKey)
-                }
+                if (freeformKey != null) prefs.minusAssign(freeformKey)
+            }
+        }
+        ExpandPanelTargetKeys.ALL_KEYS.forEachIndexed { index, key ->
+            if (prefs[key]?.contains(packageName) == true) {
+                prefs.minusAssign(key)
+                val labelKey = ExpandPanelLabelKeys.ALL_KEYS.getOrNull(index)
+                if (labelKey != null) prefs.minusAssign(labelKey)
             }
         }
     }
