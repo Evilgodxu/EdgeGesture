@@ -17,7 +17,10 @@ if (localPropertiesFile.exists()) {
 android {
     namespace = "com.edgegesture.evilgodxu"
     compileSdk {
-        version = release(37)
+        // Compose 1.13 起要求编译基线为 37.1+，用次版本号而非提升 targetSdk
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
