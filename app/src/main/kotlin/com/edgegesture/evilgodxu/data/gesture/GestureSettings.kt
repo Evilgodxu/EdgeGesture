@@ -322,12 +322,6 @@ fun Context.appSwitchBlacklistFlow(): Flow<Set<String>> = gestureDataStore.data.
     prefs[GestureSettingsKeys.APP_SWITCH_BLACKLIST] ?: emptySet()
 }
 
-suspend fun Context.saveAppSwitchBlacklist(blacklist: Set<String>) = withContext(Dispatchers.IO) {
-    gestureDataStore.edit { prefs ->
-        prefs[GestureSettingsKeys.APP_SWITCH_BLACKLIST] = blacklist
-    }
-}
-
 suspend fun Context.addToAppSwitchBlacklist(packageNames: Set<String>) = withContext(Dispatchers.IO) {
     gestureDataStore.edit { prefs ->
         val current = prefs[GestureSettingsKeys.APP_SWITCH_BLACKLIST] ?: emptySet()

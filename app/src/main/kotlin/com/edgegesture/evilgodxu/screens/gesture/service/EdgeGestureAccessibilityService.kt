@@ -432,10 +432,7 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
 
         // 更新规则统计
         serviceScope.launch {
-            val updatedRule = rule.copy(
-                launchCount = rule.launchCount + 1,
-                lastLaunchTime = System.currentTimeMillis()
-            )
+            val updatedRule = rule.copy(launchCount = rule.launchCount + 1)
             updateLaunchBlockRule(updatedRule)
         }
     }

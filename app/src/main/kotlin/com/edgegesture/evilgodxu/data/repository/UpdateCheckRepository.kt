@@ -16,8 +16,6 @@ interface UpdateCheckRepository {
     suspend fun setLastCheckDay(day: String)
 
     suspend fun ignoredVersion(): String?
-
-    suspend fun setIgnoredVersion(version: String)
 }
 
 // DataStore 实现：与设置共用同一份 DataStore；
@@ -36,12 +34,6 @@ class DataStoreUpdateCheckRepository(
     }
 
     override suspend fun ignoredVersion(): String? = read()[IGNORED_VERSION]
-
-    override suspend fun setIgnoredVersion(version: String) {
-        dataStore.edit { preferences ->
-            preferences[IGNORED_VERSION] = version
-        }
-    }
 
     private suspend fun read(): Preferences {
         migrateLegacyPreferencesOnce()

@@ -28,8 +28,6 @@ object ShizukuManager {
     private val _state = MutableStateFlow<ShizukuState>(ShizukuState.NotRunning)
     val state: StateFlow<ShizukuState> = _state.asStateFlow()
 
-    private var permissionListener: Shizuku.OnRequestPermissionResultListener? = null
-
     // UserService 连接
     private var commandService: ICommandService? = null
     private var isServiceBinding = false
@@ -95,18 +93,6 @@ object ShizukuManager {
         }
     }
 
-    fun addPermissionListener(listener: Shizuku.OnRequestPermissionResultListener) {
-        permissionListener = listener
-        Shizuku.addRequestPermissionResultListener(listener)
-    }
-
-    fun removePermissionListener(listener: Shizuku.OnRequestPermissionResultListener) {
-        Shizuku.removeRequestPermissionResultListener(listener)
-        if (permissionListener == listener) {
-            permissionListener = null
-        }
-    }
-
     fun requestPermission(requestCode: Int) {
         if (Shizuku.isPreV11()) {
             _state.value = ShizukuState.Denied
@@ -157,22 +143,6 @@ object ShizukuManager {
         } catch (e: Exception) {
             CrashLogManager.logException("ShizukuManager", "绑定 UserService 失败", e)
             isServiceBinding = false
-        }
-    }
-
-    // 解绑 UserService
-    fun unbindUserService() {
-        if (commandService != null) {
-            try {
-                Shizuku.unbindUserService(
-                    CommandUserService.createServiceArgs(),
-                    serviceConnection,
-                    true
-                )
-            } catch (e: Exception) {
-                CrashLogManager.logException("ShizukuManager", "解绑 UserService 失败", e)
-            }
-            commandService = null
         }
     }
 

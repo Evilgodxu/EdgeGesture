@@ -328,9 +328,6 @@ class AccessibilityActionExecutor(
         return true
     }
 
-    fun invalidateBlacklistCache() {
-    }
-
     fun launchApp(packageName: String, useFreeform: Boolean = false): Boolean {
         if (useFreeform) return freeformAppLauncher.launch(packageName, useFreeform = true)
         return try {

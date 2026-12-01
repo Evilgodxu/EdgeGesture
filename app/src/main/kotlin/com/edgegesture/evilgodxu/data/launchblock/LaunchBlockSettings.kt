@@ -32,8 +32,7 @@ data class LaunchBlockRule(
     val enableKillOnFrequentLaunch: Boolean = false,
     val enableKillTarget: Boolean = false,
     val allowKillSystemApp: Boolean = false,
-    val launchCount: Int = 0,
-    val lastLaunchTime: Long = 0
+    val launchCount: Int = 0
 )
 
 @Serializable
@@ -56,12 +55,6 @@ fun Context.launchBlockFlow(): Flow<LaunchBlockState> = launchBlockDataStore.dat
         rules = rules,
         enabled = prefs[LaunchBlockKeys.ENABLED] ?: false
     )
-}
-
-suspend fun Context.saveLaunchBlockRules(rules: List<LaunchBlockRule>) = withContext(Dispatchers.IO) {
-    launchBlockDataStore.edit { prefs ->
-        prefs[LaunchBlockKeys.RULES] = json.encodeToString(rules)
-    }
 }
 
 suspend fun Context.addLaunchBlockRule(rule: LaunchBlockRule) = withContext(Dispatchers.IO) {

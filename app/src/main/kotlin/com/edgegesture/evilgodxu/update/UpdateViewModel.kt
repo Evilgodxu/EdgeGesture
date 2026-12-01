@@ -96,7 +96,7 @@ class UpdateViewModel(
                 _uiState.update { state ->
                     state.copy(
                         downloadState = if (progress < 0f) {
-                            DownloadState.Failed("download_failed")
+                            DownloadState.Failed
                         } else {
                             DownloadState.Downloading(progress)
                         },
@@ -107,7 +107,7 @@ class UpdateViewModel(
                 when {
                     success -> state.copy(downloadState = DownloadState.Success, dialogVisible = false)
                     state.downloadState is DownloadState.Failed -> state
-                    else -> state.copy(downloadState = DownloadState.Failed("download_failed"))
+                    else -> state.copy(downloadState = DownloadState.Failed)
                 }
             }
         }

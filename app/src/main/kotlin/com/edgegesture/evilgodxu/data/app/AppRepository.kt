@@ -82,18 +82,10 @@ class AppRepository(context: Context) {
                 packageName = packageName,
                 appName = resolveInfo.loadLabel(pm).toString(),
                 isSystemApp = isSystemApp,
-                versionName = versionName(pm, packageName),
-                sourcePath = appInfo.sourceDir.orEmpty()
             )
         }
             .distinctBy { it.packageName }
             .sortedWith(compareBy({ !it.isSystemApp }, { it.appName }))
-    }
-
-    private fun versionName(pm: PackageManager, packageName: String): String {
-        return runCatching {
-            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L)).versionName
-        }.getOrNull().orEmpty()
     }
 
     // 完整初始化：触发后台扫描

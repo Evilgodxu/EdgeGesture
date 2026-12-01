@@ -16,7 +16,7 @@ sealed class DownloadState {
     data object Idle : DownloadState()
     data class Downloading(val progress: Float) : DownloadState()
     data object Success : DownloadState()
-    data class Failed(val errorMessage: String) : DownloadState()
+    data object Failed : DownloadState()
 }
 
 // 更新来源：仓库地址与 Release 接口，供界面展示与检查共用

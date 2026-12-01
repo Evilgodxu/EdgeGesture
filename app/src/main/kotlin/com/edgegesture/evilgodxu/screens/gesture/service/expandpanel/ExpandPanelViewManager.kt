@@ -35,7 +35,6 @@ class ExpandPanelViewManager(
     private val onFreeformToggle: (Int, Boolean) -> Unit,
     private val onDismiss: () -> Unit,
     private val permissionCallback: ExpandPanelPermissionCallback? = null,
-    private val onShowFailed: ((WindowManager.BadTokenException) -> Unit)? = null
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var composeView: ComposeView? = null
@@ -130,7 +129,6 @@ class ExpandPanelViewManager(
         } catch (e: WindowManager.BadTokenException) {
             CrashLogManager.logException("ExpandPanelViewManager", "添加扩展面板失败（窗口令牌失效）", e)
             composeView = null
-            onShowFailed?.invoke(e)
             return false
         }
         lifecycleOwner.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)

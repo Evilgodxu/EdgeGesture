@@ -83,18 +83,6 @@ suspend fun Context.saveExpandPanelShortcutFreeform(index: Int, enabled: Boolean
     }
 }
 
-// 重置所有快捷方式
-suspend fun Context.resetExpandPanelShortcuts() = withContext(Dispatchers.IO) {
-    gestureDataStore.edit { prefs ->
-        ExpandPanelSettingsKeys.ALL_KEYS.forEach { key ->
-            prefs.minusAssign(key)
-        }
-        ExpandPanelFreeformKeys.ALL_KEYS.forEach { key ->
-            prefs.minusAssign(key)
-        }
-    }
-}
-
 // 清理指定包名的快捷方式（应用卸载时调用）
 suspend fun Context.clearExpandPanelShortcut(packageName: String) = withContext(Dispatchers.IO) {
     gestureDataStore.edit { prefs ->

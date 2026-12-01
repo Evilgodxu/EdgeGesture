@@ -15,9 +15,6 @@ import com.edgegesture.evilgodxu.data.gesture.BackTapMode
 import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.gestureSettingsFlow
-import com.edgegesture.evilgodxu.data.gesture.saveBottomEdgeHeight
-import com.edgegesture.evilgodxu.data.gesture.saveBottomEdgeWidthPercent
-import com.edgegesture.evilgodxu.data.gesture.saveBottomSegmentCount
 import com.edgegesture.evilgodxu.data.gesture.saveDoubleSwipeEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveGestureEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveAvoidKeyboardOverlap
@@ -29,14 +26,6 @@ import com.edgegesture.evilgodxu.data.gesture.saveBackTapRange
 import com.edgegesture.evilgodxu.data.gesture.saveBackTapSensitivity
 import com.edgegesture.evilgodxu.data.gesture.saveHideFromRecents
 import com.edgegesture.evilgodxu.data.gesture.saveHideOverlay
-import com.edgegesture.evilgodxu.data.gesture.saveLeftEdgeHeightPercent
-import com.edgegesture.evilgodxu.data.gesture.saveLeftEdgePositionPercent
-import com.edgegesture.evilgodxu.data.gesture.saveLeftEdgeWidth
-import com.edgegesture.evilgodxu.data.gesture.saveLeftSegmentCount
-import com.edgegesture.evilgodxu.data.gesture.saveRightEdgeHeightPercent
-import com.edgegesture.evilgodxu.data.gesture.saveRightEdgePositionPercent
-import com.edgegesture.evilgodxu.data.gesture.saveRightEdgeWidth
-import com.edgegesture.evilgodxu.data.gesture.saveRightSegmentCount
 import com.edgegesture.evilgodxu.data.gesture.saveVibrationEnabled
 import com.edgegesture.evilgodxu.appContainer
 import com.edgegesture.evilgodxu.data.gesture.GestureStats
@@ -87,9 +76,6 @@ class GestureSettingsViewModel(
     // 权限状态流
     private val _permissionsFlow = MutableStateFlow(PermissionsState())
 
-    // 正在等待的权限类型
-    private val _waitingPermissionFlow = MutableStateFlow<PermissionType?>(null)
-
     // 权限监控任务
     private var permissionMonitorJob: Job? = null
 
@@ -104,8 +90,7 @@ class GestureSettingsViewModel(
         context.gestureSettingsFlow(),
         _accessibilityEnabledFlow,
         _permissionsFlow,
-        _waitingPermissionFlow
-    ) { settings, isAccessibilityEnabled, permissions, waitingPermission ->
+    ) { settings, isAccessibilityEnabled, permissions ->
         // 当无障碍权限未启用时，强制手势开关为关闭状态
         // 避免重复安装或权限被撤销后开关状态不一致的问题
         val effectiveGestureEnabled = settings.gestureEnabled && isAccessibilityEnabled
@@ -117,7 +102,6 @@ class GestureSettingsViewModel(
             notificationGranted = permissions.notificationGranted,
             batteryOptimized = permissions.batteryOptimized,
             queryAllPackagesGranted = permissions.queryAllPackagesGranted,
-            waitingPermission = waitingPermission,
         )
     }
         .stateIn(
@@ -134,7 +118,6 @@ class GestureSettingsViewModel(
     fun startPermissionMonitor(permissionType: PermissionType, activity: Activity) {
         // 取消之前的监控
         permissionMonitorJob?.cancel()
-        _waitingPermissionFlow.value = permissionType
 
         permissionMonitorJob = viewModelScope.launch {
             permissionMonitor.monitorPermission(permissionType, intervalMs = 500)
@@ -142,7 +125,6 @@ class GestureSettingsViewModel(
                     if (granted) {
                         // 权限已授权，刷新状态并返回应用
                         refreshPermissions()
-                        _waitingPermissionFlow.value = null
                         // 将应用带回前台
                         bringAppToFront(activity)
                         // 如果是查询应用权限，重置黑名单初始化标志并重新扫描
@@ -171,7 +153,6 @@ class GestureSettingsViewModel(
     fun stopPermissionMonitor() {
         permissionMonitorJob?.cancel()
         permissionMonitorJob = null
-        _waitingPermissionFlow.value = null
     }
 
     // 刷新无障碍服务状态，在从系统设置返回时调用
@@ -220,11 +201,6 @@ class GestureSettingsViewModel(
         }
     }
 
-    // 检查无障碍服务是否已启用
-    fun checkAccessibilityEnabled(): Boolean {
-        return isAccessibilityServiceEnabled(context)
-    }
-
     // 设置手势总开关
     fun setGestureEnabled(enabled: Boolean) {
         viewModelScope.launch {
@@ -250,83 +226,6 @@ class GestureSettingsViewModel(
     fun setAvoidKeyboardOverlap(enabled: Boolean) {
         viewModelScope.launch {
             context.saveAvoidKeyboardOverlap(enabled)
-        }
-    }
-
-    // 设置左侧边缘宽度
-    fun setLeftEdgeWidth(width: Int) {
-        viewModelScope.launch {
-            context.saveLeftEdgeWidth(width)
-        }
-    }
-
-    // 设置左侧边缘高度百分比
-    fun setLeftEdgeHeightPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveLeftEdgeHeightPercent(percent)
-        }
-    }
-
-    // 设置左侧边缘位置百分比
-    fun setLeftEdgePositionPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveLeftEdgePositionPercent(percent)
-        }
-    }
-
-    // 设置左侧边缘段数
-    fun setLeftSegmentCount(count: Int) {
-        viewModelScope.launch {
-            context.saveLeftSegmentCount(count)
-        }
-    }
-
-    // 设置右侧边缘宽度
-    fun setRightEdgeWidth(width: Int) {
-        viewModelScope.launch {
-            context.saveRightEdgeWidth(width)
-        }
-    }
-
-    // 设置右侧边缘高度百分比
-    fun setRightEdgeHeightPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveRightEdgeHeightPercent(percent)
-        }
-    }
-
-    // 设置右侧边缘位置百分比
-    fun setRightEdgePositionPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveRightEdgePositionPercent(percent)
-        }
-    }
-
-    // 设置右侧边缘段数
-    fun setRightSegmentCount(count: Int) {
-        viewModelScope.launch {
-            context.saveRightSegmentCount(count)
-        }
-    }
-
-    // 设置底部边缘高度
-    fun setBottomEdgeHeight(height: Int) {
-        viewModelScope.launch {
-            context.saveBottomEdgeHeight(height)
-        }
-    }
-
-    // 设置底部边缘宽度百分比
-    fun setBottomEdgeWidthPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveBottomEdgeWidthPercent(percent)
-        }
-    }
-
-    // 设置底部边缘段数
-    fun setBottomSegmentCount(count: Int) {
-        viewModelScope.launch {
-            context.saveBottomSegmentCount(count)
         }
     }
 
