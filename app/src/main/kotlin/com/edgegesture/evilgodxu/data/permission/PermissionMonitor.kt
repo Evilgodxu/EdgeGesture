@@ -98,14 +98,4 @@ class PermissionMonitor(private val context: Context) {
             delay(intervalMs)
         }
     }.flowOn(Dispatchers.IO)
-
-    // 同时监控多个权限
-    fun monitorPermissions(permissionTypes: List<PermissionType>, intervalMs: Long = 500): Flow<Map<PermissionType, Boolean>> = flow {
-        while (true) {
-            val result = permissionTypes.associateWith { isGranted(it) }
-            emit(result)
-            if (result.all { it.value }) break
-            delay(intervalMs)
-        }
-    }.flowOn(Dispatchers.IO)
 }

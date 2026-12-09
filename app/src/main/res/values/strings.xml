@@ -88,8 +88,12 @@
     <string name="gesture_remind_timer_minutes">分钟</string>
     <string name="gesture_remind_timer_confirm">确定</string>
     <string name="gesture_remind_timer_cancel">取消</string>
-    <string name="gesture_remind_feedback">已设置%d分钟后提醒</string>
-    <string name="gesture_remind_cancelled">已取消%d分钟提醒</string>
+    <plurals name="gesture_remind_feedback">
+        <item quantity="other">已设置%d分钟后提醒</item>
+    </plurals>
+    <plurals name="gesture_remind_cancelled">
+        <item quantity="other">已取消%d分钟提醒</item>
+    </plurals>
     <string name="gesture_remind_channel_name">手势提醒</string>
     <string name="gesture_remind_notify_title">手势提醒</string>
     <string name="gesture_remind_notify_body">您设置的%d分钟提醒时间到了</string>
@@ -149,6 +153,9 @@
     <!-- 应用切换黑名单 (App Blacklist) -->
     <string name="settings_about">关于</string>
     <string name="settings_version">版本 %s</string>
+    <string name="settings_log">[日志]</string>
+    <string name="settings_log_empty_today">今日暂无日志</string>
+    <string name="settings_share_log_title">分享日志</string>
     <string name="nav_back">返回</string>
     <string name="settings_blacklist_title">应用切换黑名单</string>
     <string name="settings_blacklist_search_hint">搜索应用</string>
@@ -169,7 +176,6 @@
     <string name="edge_segment_count">段数</string>
     <string name="edge_segment_unit">段</string>
     <string name="gesture_segment_label">第%d段</string>
-    <string name="gesture_disabled">禁用</string>
 
     <!-- 权限申请 (Permissions) -->
     <string name="permission_status_title">权限状态</string>
@@ -226,7 +232,9 @@
     <string name="launch_block_allow_kill_system_title">允许终止系统程序</string>
     <string name="launch_block_allow_kill_system_desc">警告:终止系统应用可能导致系统不稳定</string>
     <string name="launch_block_rules_title">拦截规则</string>
-    <string name="launch_block_rules_count">共 %d 条规则</string>
+    <plurals name="launch_block_rules_count">
+        <item quantity="other">共 %d 条规则</item>
+    </plurals>
     <string name="launch_block_add_rule">添加规则</string>
     <string name="launch_block_edit_rule">编辑</string>
     <string name="launch_block_delete_rule">删除</string>
@@ -286,7 +294,7 @@
     <string name="update_notification_downloading">正在下载 %1$s</string>
     <string name="update_dialog_title">发现新版本 %s</string>
     <string name="update_dialog_description_alt">是否下载并安装新版本？</string>
-    <string name="update_dialog_downloading">正在下载...</string>
+    <string name="update_dialog_downloading">正在下载…</string>
     <string name="update_dialog_download_failed">下载失败，请尝试使用浏览器下载</string>
     <string name="update_dialog_changelog_title">更新日志：</string>
     <string name="update_dialog_download">下载</string>
@@ -295,8 +303,7 @@
     <string name="update_toast_up_to_date">已是最新版本</string>
     <string name="update_toast_error">检查更新失败，请稍后重试</string>
 
-
-    <!-- EG-FEATURE 功能层新增（5.3.0 基线重放，不含上游已删功能文案） -->
+    <!-- EG-FEATURE: 5.3.2 升级时按资源 name 差集移植的自有功能文案 -->
     <string name="gesture_swipe_right_long_alt">右滑后长按</string>
     <string name="gesture_swipe_left_long_alt">左滑后长按</string>
     <string name="gesture_swipe_up_long_alt">上滑后长按</string>
@@ -384,4 +391,24 @@
     <string name="qs_tile_subtitle_need_permission">点此开启无障碍</string>
     <string name="qs_tile_subtitle_on">手势已启用</string>
     <string name="qs_tile_subtitle_off">手势已停用</string>
+    <string name="gesture_action_notes">临时记事簿</string>
+    <string name="more_notes">临时记事簿</string>
+    <string name="notes_hint">随手记…</string>
+    <string name="notes_desc">输入即保存；宽度、高度和弹出动画可在此调整，也可在手势动作中调用</string>
+    <string name="notes_content_title">备忘内容</string>
+    <string name="notes_width_title">宽度</string>
+    <string name="notes_height_title">高度</string>
+    <string name="notes_animation_title">弹出动画</string>
+    <string name="notes_dp_value">%1$d dp</string>
+
+    <!-- EG-FEATURE: 5.3.2 上游删除、自有组件仍引用的文案 -->
+    <string name="gesture_remind_feedback">已设置%d分钟后提醒</string>
+    <string name="gesture_remind_cancelled">已取消%d分钟提醒</string>
+    <string name="gesture_disabled">禁用</string>
+    <string name="launch_block_rules_count">共 %d 条规则</string>
+
+    <!-- EG-FEATURE 5.3.2-32: 功能层集中设置页入口 -->
+    <string name="feature_settings_title">功能设置</string>
+    <string name="feature_settings_entry_title">功能设置</string>
+    <string name="feature_settings_entry_desc">震动反馈、扩展面板位置与动画、临时记事簿</string>
 </resources>

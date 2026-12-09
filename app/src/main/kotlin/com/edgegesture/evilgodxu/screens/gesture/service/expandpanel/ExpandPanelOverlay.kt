@@ -39,7 +39,7 @@ import com.edgegesture.evilgodxu.data.gesture.ExpandPanelPosition
 import com.edgegesture.evilgodxu.data.gesture.ExpandPanelShortcutsState
 import com.edgegesture.evilgodxu.data.gesture.gestureSettingsFlow
 import com.edgegesture.evilgodxu.data.gesture.resolvedPanelAnimationSpeed
-import com.edgegesture.evilgodxu.screens.settings.ThemeMode
+import com.edgegesture.evilgodxu.data.settings.ThemeMode
 import com.edgegesture.evilgodxu.ui.theme.DarkColorScheme
 import com.edgegesture.evilgodxu.ui.theme.LightColorScheme
 import kotlinx.coroutines.flow.Flow

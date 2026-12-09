@@ -87,10 +87,9 @@ object ShortcutCatalog {
         if (slotKey.isNotBlank()) {
             prefs[GestureSettingsKeys.shortcutLabelKey(slotKey)]
                 ?.takeIf { it.isNotBlank() }?.let { return it }
-            if (prefs.asMap().keys.any {
-                    it.name.endsWith(GestureSettingsKeys.SHORTCUT_TARGET_SUFFIX)
-                }) return null
         }
+        // 【5.3.3-34】与执行器口径一致：本槽位没有标签时回落到旧全局标签，
+        // 不再因「其它槽位存在按槽位键」就把显示名藏起来。
         return prefs[GestureSettingsKeys.SHORTCUT_LABEL]?.takeIf { it.isNotBlank() }
     }
 
@@ -484,13 +483,16 @@ object ShortcutLauncher {
             }
             true
         } catch (e: Exception) {
-            fallback(context, parts.last())
+            fallback(context, parts)
         }
     }
 
-    private fun fallback(context: Context, last: String): Boolean {
+    /** 【5.3.3-34】多段返回栈里从后往前找第一份带显式组件的 Intent，避免只取最后一段时拿不到包名。 */
+    private fun fallback(context: Context, parts: List<String>): Boolean {
         return try {
-            val pkg = Intent.parseUri(last, 0).component?.packageName
+            val pkg = parts.asReversed().firstNotNullOfOrNull { part ->
+                runCatching { Intent.parseUri(part, 0).component?.packageName }.getOrNull()
+            }
             val main = if (pkg != null) context.packageManager.getLaunchIntentForPackage(pkg) else null
             if (main == null) {
                 false

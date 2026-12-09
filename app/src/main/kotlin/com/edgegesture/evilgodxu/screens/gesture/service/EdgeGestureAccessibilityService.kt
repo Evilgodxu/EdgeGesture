@@ -12,14 +12,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
+import com.edgegesture.evilgodxu.appContainer
 import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsKeys
-import com.edgegesture.evilgodxu.data.gesture.GestureStatsManager
 import com.edgegesture.evilgodxu.data.gesture.gestureDataStore
 import com.edgegesture.evilgodxu.data.gesture.gestureSettingsFlow
-import com.edgegesture.evilgodxu.data.app.AppRepository
 import com.edgegesture.evilgodxu.data.gesture.toGestureSettingsState
 import com.edgegesture.evilgodxu.data.launchblock.LaunchBlockRule
 import com.edgegesture.evilgodxu.data.launchblock.LaunchBlockState
@@ -128,7 +126,9 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
 
     private var settingsFlowJob: kotlinx.coroutines.Job? = null
     private var launchBlockFlowJob: kotlinx.coroutines.Job? = null
-    private var isKeyboardVisible = false
+    private val imeTouchGate = ImeTouchGate { enabled ->
+        if (enabled) edgeViewManager.enableEdgeViewsTouch() else edgeViewManager.disableEdgeViewsTouch()
+    }
 
     private fun requestGestureSync() {
         serviceScope.launch {
@@ -141,6 +141,8 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
                         edgeViewManager.removeEdgeViews()
                         edgeViewManager.createEdgeViews(latestSettings, settingsProvider)
                         edgeViewManager.showEdgeViews(latestSettings)
+                        // 重建出的窗口不带触摸禁用标志，需重新下发输入法状态
+                        imeTouchGate.invalidate()
                         checkKeyboardVisibility()
                     } else {
                         edgeViewManager.removeEdgeViews()
@@ -202,7 +204,6 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
         // 重置连续失败计数，每次服务重新连接都从头开始
         consecutiveAttachFailures = 0
 
-        GestureStatsManager.init(this)
 
         actionExecutor = AccessibilityActionExecutor(this)
         gestureDetector = AccessibilityGestureDetector(this)
@@ -242,7 +243,7 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
         // 预加载应用列表到缓存，确保扩展面板的应用选择器能快速显示
         // 在后台线程执行，避免阻塞服务启动
         serviceScope.launch {
-            val repository = AppRepository.getInstance(this@EdgeGestureAccessibilityService)
+            val repository = appContainer.appRepository
             repository.initializeWithScan()
         }
     }
@@ -347,6 +348,8 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
                     checkAppLaunch(it)
                 }
                 AccessibilityEvent.TYPE_VIEW_FOCUSED -> checkInputFieldFocused(it)
+                // 其余事件类型（公告、朗读进度等）不参与手势与拦截判定
+                else -> Unit
             }
         }
     }
@@ -390,7 +393,7 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     }
 
     private fun blockLaunch(rule: LaunchBlockRule, launcherPackage: String?, targetPackage: String) {
-        GestureStatsManager.incrementBlockCount(this)
+        serviceScope.launch { appContainer.gestureStatsRepository.incrementBlockCount() }
         // 检查被启动者是否为系统应用
         val isTargetSystemApp = targetPackage.let { pkg ->
             try {
@@ -448,10 +451,8 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
 
         // 更新规则统计
         serviceScope.launch {
-            val updatedRule = rule.copy(
-                launchCount = rule.launchCount + 1,
-                lastLaunchTime = System.currentTimeMillis()
-            )
+            // 5.3.3 上游按 R8 usage 清单删掉未被消费的 lastLaunchTime 字段
+            val updatedRule = rule.copy(launchCount = rule.launchCount + 1)
             updateLaunchBlockRule(updatedRule)
         }
     }
@@ -515,25 +516,10 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     // 检测输入法是否弹出
     // 优先通过 AccessibilityService.getWindows() 检测 TYPE_INPUT_METHOD 窗口，
     // 该方式能即时响应 TYPE_WINDOWS_CHANGED 事件，WindowInsets 更新有延迟。
+    // getWindows() 受 accessibility_service_config.xml 的 canRetrieveWindowContent 与
+    // flagRetrieveInteractiveWindows 共同约束，缺任一项都会返回空列表。
     // 兜底使用已附着的边缘视图的 WindowInsets，适配 getWindows() 为空的情况。
     private fun checkKeyboardVisibility() {
-        // 【5.3.0-22 E3】未开启「避免输入法遮挡」时，updateKeyboardState()
-        // 本来就会直接 return，无需任何窗口查询。原先这个早退写在链路末端，
-        // 导致每个 TYPE_WINDOW_STATE_CHANGED / TYPE_WINDOWS_CHANGED 事件都
-        // 白跑一次 getWindows() 跨进程调用 + 窗口列表遍历。
-        if (!settings.avoidKeyboardOverlap) return
-        // 方法1：通过 AccessibilityService.getWindows() 快速确认键盘可见
-        // 注意：此方法在部分设备上可能不返回 IME 窗口，因此仅用于正向确认，不作为否定判断依据
-        val windowList = windows
-        if (windowList.isNotEmpty()) {
-            if (windowList.any { windowInfo ->
-                    windowInfo.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD
-                }) {
-                updateKeyboardState(true)
-                return
-            }
-        }
-
         // 方法2：通过已附着的 View 的 WindowInsets 检测（主要方案，兼容所有版本）
         val edgeView = edgeViewManager.getFirstAttachedView()
         if (edgeView != null) {
@@ -550,7 +536,7 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
         val className = event.className?.toString() ?: return
         val isInputField = isInputFieldClass(className)
 
-        if (isInputField && !isKeyboardVisible) {
+        if (isInputField && !imeTouchGate.isImeVisible) {
             // 输入框获得焦点，延迟检查输入法窗口（输入法弹出可能有动画延迟）
             Handler(Looper.getMainLooper()).postDelayed({
                 checkKeyboardVisibility()
@@ -568,16 +554,7 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     }
 
     private fun updateKeyboardState(visible: Boolean) {
-        // 只有在开启避免遮挡设置时才处理输入法状态
-        if (!settings.avoidKeyboardOverlap) return
-
-        if (visible && !isKeyboardVisible) {
-            isKeyboardVisible = true
-            edgeViewManager.disableEdgeViewsTouch()
-        } else if (!visible && isKeyboardVisible) {
-            isKeyboardVisible = false
-            edgeViewManager.enableEdgeViewsTouch()
-        }
+        imeTouchGate.update(visible, settings.avoidKeyboardOverlap)
     }
 
     // 根据充电状态决定暂停或恢复背面双击

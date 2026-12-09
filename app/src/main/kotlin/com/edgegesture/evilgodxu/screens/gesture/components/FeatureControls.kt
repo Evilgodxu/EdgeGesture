@@ -1,3 +1,6 @@
+// 5.3.3 上游 Compose BOM 2026.11.01 弃用旧 Slider / BasicTextField 重载；功能行为不变，仅抑制弃用警告（项目 -Werror）
+@file:Suppress("DEPRECATION")
+
 package com.edgegesture.evilgodxu.screens.gesture.components
 
 import androidx.compose.foundation.background

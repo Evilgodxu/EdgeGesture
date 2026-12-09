@@ -2,6 +2,7 @@ package com.edgegesture.evilgodxu.screens.gesture.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,21 +64,34 @@ fun RemindTimerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    RemindAdjustButton(text = "−", onClick = { minutes = (minutes - 5).coerceAtLeast(1) })
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = minutes.toString(),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.gesture_remind_timer_minutes),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
-                        )
-                    }
-                    RemindAdjustButton(text = "+", onClick = { minutes = (minutes + 5).coerceAtMost(999) })
+                    // 【5.3.0-27】±5 改为 ±1，并可直接键入 1~999 的任意分钟数
+                    RemindAdjustButton(text = "−", onClick = { minutes = (minutes - 1).coerceAtLeast(1) })
+                    OutlinedTextField(
+                        value = minutes.toString(),
+                        onValueChange = { input ->
+                            val digits = input.filter { it.isDigit() }
+                            minutes = when {
+                                digits.isEmpty() -> 1
+                                digits.length > 3 -> digits.takeLast(3).toInt().coerceIn(1, 999)
+                                else -> digits.toInt().coerceIn(1, 999)
+                            }
+                        },
+                        modifier = Modifier.width(104.dp),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = LocalTextStyle.current.copy(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        ),
+                        label = {
+                            Text(
+                                text = stringResource(R.string.gesture_remind_timer_minutes),
+                                fontSize = 11.sp
+                            )
+                        }
+                    )
+                    RemindAdjustButton(text = "+", onClick = { minutes = (minutes + 1).coerceAtMost(999) })
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(

@@ -315,7 +315,9 @@ enum class GestureAction(val value: String) {
     MEDIA_VOLUME("media_volume"),
     APP_INFO("app_info"),
     // 【EG-FEATURE】通用快捷方式，具体目标由 ShortcutCatalog 保存为 Intent URI
-    SHORTCUT("shortcut");
+    SHORTCUT("shortcut"),
+    // 【EG-FEATURE 5.3.0-27】临时记事簿：自有浮窗，供手势调用
+    NOTES("notes");
 
     companion object {
         fun fromValue(value: String): GestureAction = entries.find { it.value == value } ?: NONE
@@ -722,10 +724,11 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
         remindMinutes = slots.remindMinutes,
         shortcutTargets = slots.shortcutTargets,
         shortcutLabels = slots.shortcutLabels,
-        legacyShortcutTarget = if (slots.shortcutTargets.isEmpty())
-            this[GestureSettingsKeys.SHORTCUT_INTENT_URI]?.takeIf { it.isNotBlank() } else null,
-        legacyShortcutLabel = if (slots.shortcutLabels.isEmpty())
-            this[GestureSettingsKeys.SHORTCUT_LABEL]?.takeIf { it.isNotBlank() } else null
+        // 【5.3.3-34】旧全局键始终作为回落：从 -9 之前升级，或在 -32/-33
+        //（漏传槽位键）里配过快捷方式的用户，重新配置某一个槽位后，
+        // 其余仍依赖全局键的槽位不该突然失效。
+        legacyShortcutTarget = this[GestureSettingsKeys.SHORTCUT_INTENT_URI]?.takeIf { it.isNotBlank() },
+        legacyShortcutLabel = this[GestureSettingsKeys.SHORTCUT_LABEL]?.takeIf { it.isNotBlank() }
     )
 }
 

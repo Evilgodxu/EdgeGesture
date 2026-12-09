@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.edgegesture.evilgodxu.data.gesture.ShortcutLauncher
 import com.edgegesture.evilgodxu.data.gesture.clearExpandPanelSlot
 import com.edgegesture.evilgodxu.screens.gesture.service.FreeformAppLauncher
-import com.edgegesture.evilgodxu.util.WeChatGuard
 import kotlinx.coroutines.launch
 
 @Composable
@@ -138,13 +137,9 @@ fun ExpandPanelContent(
                             }
                         },
                         onLaunchShortcut = { uri, _ ->
-                            // 铁律：受保护应用前台一律静默，不因面板点击切走界面
-                            val launched = if (WeChatGuard.isProtectedForeground()) {
-                                false
-                            } else {
-                                ShortcutLauncher.launch(context, uri)
-                            }
-                            if (launched) onDismiss()
+                            // 【5.3.0-28】与 onLaunchApp 口径一致：受保护应用前台
+                            // 也允许启动快捷方式。startActivity 与铁律防线无关。
+                            if (ShortcutLauncher.launch(context, uri)) onDismiss()
                         },
                         onFreeformToggle = onFreeformToggle
                     )

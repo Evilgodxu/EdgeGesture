@@ -43,5 +43,7 @@ fun getActionDisplayName(action: GestureAction): String {
         GestureAction.APP_INFO -> stringResource(R.string.gesture_action_app_info)
         // 【EG-FEATURE】通用快捷方式
         GestureAction.SHORTCUT -> stringResource(R.string.gesture_action_shortcut)
+        // 【EG-FEATURE 5.3.0-27】临时记事簿
+        GestureAction.NOTES -> stringResource(R.string.gesture_action_notes)
     }
 }

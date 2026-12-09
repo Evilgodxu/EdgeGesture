@@ -1,9 +1,7 @@
 package com.edgegesture.evilgodxu.screens.gesture.service.expandpanel
 
 import android.content.Context
-import android.media.AudioManager
 import android.provider.Settings
-import android.view.KeyEvent
 import com.edgegesture.evilgodxu.log.CrashLogManager
 import kotlin.math.exp
 import kotlin.math.ln
@@ -22,17 +20,6 @@ private const val R = 0.5f
 private const val A = 0.17883277f
 private const val B_HLG = 0.28466892f  // 重命名避免与亮度参数 B 冲突
 private const val C = 0.55991073f
-
-// 发送媒体按键事件
-fun sendMediaKeyEvent(context: Context, keyCode: Int) {
-    try {
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-        audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-    } catch (e: Exception) {
-        CrashLogManager.logException("ExpandPanelUtils", "发送媒体按键事件失败", e)
-    }
-}
 
 // 获取当前亮度百分比 (0.0 - 1.0)，使用 AOSP 相同的 HLG 伽马曲线转换
 fun getCurrentBrightnessPercent(context: Context): Float {
@@ -94,17 +81,4 @@ private fun lerp(start: Int, stop: Int, amount: Float): Float {
 
 private fun sq(value: Float): Float {
     return value * value
-}
-
-// 将 Drawable 转换为 Bitmap
-fun android.graphics.drawable.Drawable.toBitmap(): android.graphics.Bitmap {
-    val bitmap = android.graphics.Bitmap.createBitmap(
-        intrinsicWidth.coerceAtLeast(1),
-        intrinsicHeight.coerceAtLeast(1),
-        android.graphics.Bitmap.Config.ARGB_8888
-    )
-    val canvas = android.graphics.Canvas(bitmap)
-    setBounds(0, 0, canvas.width, canvas.height)
-    draw(canvas)
-    return bitmap
 }

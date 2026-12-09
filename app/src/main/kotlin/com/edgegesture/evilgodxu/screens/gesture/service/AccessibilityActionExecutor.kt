@@ -12,35 +12,40 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
+import com.edgegesture.evilgodxu.App
+import androidx.core.net.toUri
 import com.edgegesture.evilgodxu.R
 import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsKeys
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
-import com.edgegesture.evilgodxu.data.gesture.GestureStatsManager
 import com.edgegesture.evilgodxu.data.gesture.ShortcutLauncher
 import com.edgegesture.evilgodxu.data.gesture.expandPanelShortcutsFlow
+import com.edgegesture.evilgodxu.data.gesture.notesSettingsFlow
+import com.edgegesture.evilgodxu.data.gesture.saveNotesText
 import com.edgegesture.evilgodxu.data.gesture.gestureDataStore
 import com.edgegesture.evilgodxu.data.gesture.saveExpandPanelShortcut
 import com.edgegesture.evilgodxu.data.gesture.saveExpandPanelShortcutFreeform
 import com.edgegesture.evilgodxu.data.permission.PermissionMonitor
 import com.edgegesture.evilgodxu.data.permission.PermissionType
+import com.edgegesture.evilgodxu.data.settings.ThemeMode
 import com.edgegesture.evilgodxu.log.CrashLogManager
 import com.edgegesture.evilgodxu.screens.gesture.service.expandpanel.ExpandPanelPermissionCallback
 import com.edgegesture.evilgodxu.screens.gesture.service.expandpanel.ExpandPanelViewManager
-import com.edgegesture.evilgodxu.screens.settings.themeModeFlow
+import com.edgegesture.evilgodxu.screens.gesture.service.notes.NotesOverlayViewManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -51,14 +56,33 @@ import com.edgegesture.evilgodxu.util.FeatureActionGuard
 class AccessibilityActionExecutor(
     private val service: AccessibilityService
 ) : ExpandPanelPermissionCallback {
+
+    // 主题来源是应用级仓库，服务只读装配器需要的流
+    private fun themeModeFlow(): Flow<ThemeMode> =
+        (service.application as App).container.settingsRepository.settings.map { it.themeMode }
+    // 最近使用在前的前台应用历史；只收可启动且未加入切换黑名单的应用，
+    // 「上一个应用」按这份历史定位
+    private val appHistory = ArrayDeque<String>()
+    // 当前前台应用；停留在被过滤的应用（含桌面）或不可识别窗口时为 null
     private var currentApp: String? = null
-    private var previousApp: String? = null
+
+    // 桌面（含第三方启动器）：作为前台状态参与判定，但不作为切换目标
+    private val homePackages: Set<String> by lazy {
+        service.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.ResolveInfoFlags.of(0L)
+        ).mapNotNull { it.activityInfo?.packageName }.toSet()
+    }
+
+    private val appContainer = (service.application as App).container
 
     private var flashlightOn = false
     private val cameraManager = service.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val freeformAppLauncher = FreeformAppLauncher(service)
 
     private var expandPanelViewManager: ExpandPanelViewManager? = null
+    // 【5.3.0-27】临时记事簿浮窗（再次触发同一手势即收起）
+    private var notesViewManager: NotesOverlayViewManager? = null
     private var pendingExpandPanelShow = false
     // 【5.3.0-22 F3】等待 WRITE_SETTINGS 授权期间复用触发时那一帧的 settings 快照，
     // 授权回来后不必再同步读盘。
@@ -93,7 +117,7 @@ class AccessibilityActionExecutor(
         if (WeChatGuard.isProtectedForeground() && FeatureActionGuard.shouldBlock(action.name)) return
 
         vibrate(settings)
-        GestureStatsManager.incrementGestureCount(service)
+        executorScope.launch { appContainer.gestureStatsRepository.incrementGestureCount() }
 
         when (action) {
             GestureAction.HOME -> {
@@ -111,6 +135,8 @@ class AccessibilityActionExecutor(
             GestureAction.SCREENSHOT -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
             GestureAction.FREEFORM_MODE -> launchCurrentAppInFreeform()
             GestureAction.EXPAND_PANEL -> showExpandPanel(settings)
+            // 【5.3.0-27】临时记事簿：与扩展面板同构的自有浮窗
+            GestureAction.NOTES -> showNotes()
             GestureAction.ALIPAY_SCAN -> launchScanAlipay()
             GestureAction.WECHAT_SCAN -> launchScanWechat()
             GestureAction.REMIND -> scheduleReminder(remindMinutes ?: GestureSettingsKeys.DEFAULT_REMIND_MINUTES)
@@ -173,7 +199,7 @@ class AccessibilityActionExecutor(
         val manager = ExpandPanelViewManager(
             context = service,
             shortcutsFlow = service.expandPanelShortcutsFlow(),
-            themeModeFlow = service.themeModeFlow(),
+            themeModeFlow = themeModeFlow(),
             onShortcutSet = { index, packageName ->
                 kotlinx.coroutines.runBlocking {
                     service.saveExpandPanelShortcut(index, packageName)
@@ -201,13 +227,34 @@ class AccessibilityActionExecutor(
         }
     }
 
+    // 【5.3.0-27】临时记事簿：只在打开时读一次轻量流（4 个键），不订阅全局
+    // 设置流，避免逐字输入触发边缘视图重建；内容由浮窗本地状态驱动。
+    private fun showNotes() {
+        if (notesViewManager != null) {
+            notesViewManager?.dismiss()
+            return
+        }
+        val state = runBlocking { service.notesSettingsFlow().first() }
+        val manager = NotesOverlayViewManager(
+            context = service,
+            initialText = state.text,
+            widthDp = state.widthDp,
+            heightDp = state.heightDp,
+            speed = state.speed,
+            onTextChange = { text -> executorScope.launch { service.saveNotesText(text) } },
+            onDismiss = { notesViewManager = null }
+        )
+        notesViewManager = manager
+        if (!manager.show()) notesViewManager = null
+    }
+
     // 实现 ExpandPanelPermissionCallback 接口
     override fun onRequestWriteSettings(): Boolean {
         // 启动权限监控，授权后自动显示扩展面板
         startWriteSettingsMonitor()
         // 跳转到系统设置页
         val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-            data = android.net.Uri.parse("package:${service.packageName}")
+            data = "package:${service.packageName}".toUri()
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         service.startActivity(intent)
@@ -255,7 +302,7 @@ class AccessibilityActionExecutor(
         val manager = ExpandPanelViewManager(
             context = service,
             shortcutsFlow = service.expandPanelShortcutsFlow(),
-            themeModeFlow = service.themeModeFlow(),
+            themeModeFlow = themeModeFlow(),
             onShortcutSet = { index, packageName ->
                 kotlinx.coroutines.runBlocking {
                     service.saveExpandPanelShortcut(index, packageName)
@@ -292,12 +339,14 @@ class AccessibilityActionExecutor(
     // 清理资源
     fun cleanup() {
         dismissExpandPanel()
+        notesViewManager?.dismiss()
+        notesViewManager = null
         writeSettingsMonitorJob?.cancel()
         writeSettingsMonitorJob = null
         executorScope.cancel()
     }
 
-    // 监听窗口变化事件，维护当前应用和上一个应用
+    // 监听窗口变化事件，维护前台应用历史
     fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (WeChatGuard.shouldSkip(event?.packageName)) return
 
@@ -307,39 +356,80 @@ class AccessibilityActionExecutor(
 
         val packageName = event.packageName?.toString() ?: return
         if (packageName == service.packageName) return
+
+        if (packageName in homePackages) {
+            // 只有窗口状态变化才视为「回到桌面」，避免桌面后台窗口变化误判；
+            // 桌面不占历史位，但作为前台状态清空当前应用
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                currentApp = null
+            }
+            return
+        }
         if (packageName == currentApp) return
 
-        val blacklist = blacklistSnapshot
-        if (packageName in blacklist) return
+        // 有启动入口说明是用户能打开的应用，否则是输入法、系统面板等临时窗口
+        val launchable = service.packageManager.getLaunchIntentForPackage(packageName) != null
 
-        previousApp = currentApp
+        if (packageName in blacklistSnapshot) {
+            // 被过滤的应用同样不占历史位：从这类应用触发时回到最近使用的应用，
+            // 而不是沿历史再往前跳一格；临时窗口则完全忽略，不改变当前应用
+            if (launchable && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                currentApp = null
+            }
+            return
+        }
+        // 只记录可启动的应用：输入法、系统面板等临时窗口无法作为切换目标，
+        // 记入后会让「上一个应用」锁死在一个启动不起来的包上
+        if (!launchable) return
+
+        recordForeground(packageName)
+    }
+
+    // 记录前台应用：移到历史最前，超出上限时丢弃最旧项
+    private fun recordForeground(packageName: String) {
+        appHistory.remove(packageName)
+        appHistory.addFirst(packageName)
+        while (appHistory.size > APP_HISTORY_LIMIT) {
+            appHistory.removeLast()
+        }
         currentApp = packageName
     }
 
     private fun launchCurrentAppInFreeform() {
-        val packageName = currentApp ?: return
+        // 在桌面时沿用进入桌面前的应用，与历史栈的定位保持一致
+        val packageName = currentApp ?: appHistory.firstOrNull() ?: return
         if (packageName == service.packageName) return
         freeformAppLauncher.launch(packageName, useFreeform = true)
     }
 
-    // 切回上一个应用；显式目标命中应用切换黑名单时不作为切换目标，
-    // 改用黑名单过滤后的上一个应用，避免落到桌面、系统弹窗等临时窗口。
+    // 切回上一个应用：历史栈中当前应用之后的第一项。
+    // 当前在桌面时回退到历史栈顶，即回到进入桌面前的应用；
+    // 历史中没有更早的应用时不做任何操作，不额外拉起最近任务。
     // 返回值表示是否成功切换，供调用方决定是否需要兜底
     fun switchToLastApp(target: String? = null): Boolean {
         val preferred = target?.takeIf { it.isNotBlank() && it !in blacklistSnapshot }
-        val pkg = preferred ?: previousApp ?: return false
+        val pkg = preferred ?: previousAppTarget() ?: return false
         if (!launchApp(pkg)) return false
-        previousApp = currentApp
-        currentApp = pkg
+        recordForeground(pkg)
         return true
+    }
+
+    // 取历史栈中当前应用的下一个可用应用；当前不在已知应用内时取历史最前
+    private fun previousAppTarget(): String? {
+        val currentIndex = currentApp?.let { appHistory.indexOf(it) } ?: -1
+        val candidate = if (currentIndex < 0) {
+            appHistory.firstOrNull()
+        } else {
+            appHistory.getOrNull(currentIndex + 1)
+        } ?: return null
+        return candidate.takeIf { it != currentApp && it !in blacklistSnapshot }
     }
 
     // 切回指定应用（用于启动拦截后返回来源应用）：只启动该应用，不回退到其他应用。
     // 返回值表示是否成功切换，供调用方决定是否需要兜底
     fun switchToApp(packageName: String): Boolean {
         if (packageName.isBlank() || !launchApp(packageName)) return false
-        previousApp = currentApp
-        currentApp = packageName
+        recordForeground(packageName)
         return true
     }
 
@@ -456,7 +546,7 @@ class AccessibilityActionExecutor(
     private fun launchScanAlipay() {
         try {
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                data = Uri.parse("alipays://platformapi/startapp?saId=10000007")
+                data = "alipays://platformapi/startapp?saId=10000007".toUri()
                 setPackage("com.eg.android.AlipayGphone")
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
@@ -506,7 +596,7 @@ class AccessibilityActionExecutor(
         try {
             Toast.makeText(
                 service,
-                service.getString(R.string.gesture_remind_feedback, minutes),
+                service.resources.getQuantityString(R.plurals.gesture_remind_feedback, minutes, minutes),
                 Toast.LENGTH_SHORT
             ).show()
         } catch (e: Exception) {
@@ -525,7 +615,7 @@ class AccessibilityActionExecutor(
         try {
             Toast.makeText(
                 service,
-                service.getString(R.string.gesture_remind_cancelled, minutes),
+                service.resources.getQuantityString(R.plurals.gesture_remind_cancelled, minutes, minutes),
                 Toast.LENGTH_SHORT
             ).show()
         } catch (e: Exception) {
@@ -584,5 +674,7 @@ class AccessibilityActionExecutor(
     companion object {
         private const val TAG = "ActionExecutor"
         private const val REMIND_REQUEST_CODE_BASE = 3000
+        // 前台应用历史的保留条数，只影响「上一个应用」能回溯的深度
+        private const val APP_HISTORY_LIMIT = 10
     }
 }

@@ -7,8 +7,8 @@ EdgeGesture
 Copyright (C) 2024-2025 Evilgodxu (江寒)
 License: GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later)
 Repository: https://github.com/Evilgodxu/EdgeGesture
-Upstream commit pinned by this template: 0ee073de53f71a4c17049e51a1ad133d7a452790
-Upstream version: 5.3.0
+Upstream commit pinned by this template: 90e9fd00b945fdf521dcecaa9f45152adc2ce58d
+Upstream version: 5.3.2
 
 The upstream NOTICE text is reproduced verbatim below and must be retained in
 any binary distribution:
@@ -735,6 +735,75 @@ Template version: 3
     permission list, the four accessibility capability flags, flags=0x1,
     queries and the service layer are unchanged. See DEVLOG-5.3.0-26.md.
 
+32. A twenty-seventh build was produced on 2026-11-11 as version 5.3.0-27 /
+    versionCode 49. Three user requests were implemented together:
+    (a) The reminder picker no longer steps by 5 minutes. It now uses +/- 1
+        minute buttons plus a directly editable numeric field (1-999),
+        still persisted per gesture slot via __remind_minutes.
+    (b) A "quick notes" feature was added: one persistent text field, saved
+        on every keystroke (removing the key when emptied), with no title,
+        no clear button and no confirm/cancel controls. Width (200-400 dp),
+        height (120-480 dp) and a three-step drawer-style animation are
+        configurable on its own screen. The "More settings" cell in the
+        bottom 2x2 grid was replaced by "Quick notes" because it duplicated
+        the gear icon in the top bar; the gear route is unchanged. A new
+        GestureAction.NOTES opens the same content in a self-owned
+        TYPE_ACCESSIBILITY_OVERLAY window, structurally identical to the
+        expand panel.
+    (c) Config import/export was completed: gesture_enabled,
+        app_switch_blacklist and stats_period were added to the export
+        allowlist, the notes_ prefix covers the four new keys, and gesture
+        import now clears all in-scope keys before writing so importing
+        fully restores a backup instead of leaving stale target keys behind.
+        blacklist_initialized remains intentionally excluded.
+
+    Iron-rule boundary (explicitly decided by the user): code review
+    confirmed that EXPAND_PANEL is in neither FeatureActionGuard's 13-item
+    list nor WeChatGuard's 5-item list, and showExpandPanel() has no
+    protected-foreground check. AddonRegistry's isProtectedForeground()
+    gates only the diagnostics module; the sole remaining check is in
+    ExpandPanelContent, which suppresses launching other apps from a panel
+    shortcut while a protected app is foreground. Therefore the expand
+    panel already pops up over a protected app, and NOTES deliberately
+    follows the same pattern and is NOT added to the guard lists. The 13
+    blocked items are system-level panels or app-switching actions; quick
+    notes is an application-owned local overlay that reads no window
+    content, takes no screenshot, injects no gesture, reads no node tree
+    and switches away from nothing. All four accessibility capability bits
+    remain false with flagDefault; the 10 iron-rule checks ALL PASS.
+    See DEVLOG-5.3.0-27.md.
+
+33. A twenty-eighth build was produced on 2026-11-11 as version 5.3.0-28 /
+    versionCode 50. Two real-device issues were fixed together:
+    (a) The quick-notes window was partly covered by the soft keyboard. The
+        root causes were cumulative: SOFT_INPUT_ADJUST_RESIZE no longer
+        resizes a standalone TYPE_ACCESSIBILITY_OVERLAY window on
+        targetSdk 34+ (and is deprecated), FLAG_LAYOUT_NO_LIMITS explicitly
+        disabled IME layout limits, and the Compose root was always centred
+        with no keyboard awareness. That flag was removed, softInputMode
+        now uses SOFT_INPUT_ADJUST_NOTHING so the app owns the offset, a
+        global-layout listener measures getWindowVisibleDisplayFrame() as a
+        fallback, and the Compose root applies the larger of
+        WindowInsets.ime and that measured height as bottom padding. The
+        card is centred in the area above the keyboard (chosen layout),
+        returns to centre when the keyboard closes, and dismiss also hides
+        the IME. Only the two notes overlay Kotlin files changed.
+    (b) Gesture and panel shortcuts stopped responding while WeChat was in
+        the foreground. This was our own extra guard, not a WeChat
+        restriction: FeatureActionGuard.shouldBlock() returned before
+        vibration and statistics, and ExpandPanelContent had a second
+        silent check. LAUNCH_APP, LAST_APP, WECHAT_SCAN, ALIPAY_SCAN and
+        VOICE_ASSISTANT all start activities and were always allowed, so
+        SHORTCUT, CAMERA, INPUT_METHOD_PICKER and APP_INFO were removed
+        from the 13-item list, leaving 9 system-panel items blocked, and
+        the panel's second check was removed to match onLaunchApp. WeChat
+        has no API that forbids another app from calling startActivity.
+        The four accessibility capability bits, flagDefault, the
+        WeChatGuard event gate and all 10 iron-rule checks are unchanged.
+
+    Correction to the previous entry: the -27 guard list had 13 items,
+    not 12. See DEVLOG-5.3.0-28.md.
+
 Non-negotiable requirement (iron rule)
 --------------------------------------
 This derivative must not cause its user to be risk-controlled or banned by
@@ -753,3 +822,149 @@ section 6 distribution duties, but section 5 licensing still applies.
 This template directory contains only the trimming rules, scripts and
 newly written replacement implementations. It does NOT contain a copy of the
 upstream source tree.
+
+34. A thirty-first build was produced on 2026-11-25 as version 5.3.0-31 /
+    versionCode 53. It REVERTS the gesture changes shipped in -29 and -30
+    (the stillness circle, trajectory confirmation, dp threshold migration
+    and the optional confirm-on-lift switch). Real-device feedback reported
+    double vibration and no timeout firing for swipe-and-hold gestures,
+    i.e. a clear regression versus -28. All gesture detection, thresholds,
+    preference keys, import/export whitelist and strings are restored
+    byte-for-byte to the -28 state. Revision numbers 29/30 and version
+    codes 51/52 are withdrawn and will never be reused. See
+    DEVLOG-5.3.0-31.md. No GitHub write was performed for this build.
+
+35. A thirty-second build was produced on 2026-11-25 as version 5.3.2-32 /
+    versionCode 54 (template version 5). The baseline was moved from upstream
+    5.3.0 / commit 0ee073de to upstream 5.3.2 / commit 90e9fd00b945fdf521dcecaa9f45152adc2ce58d
+    (2026-11-21T14:47:04Z). Upstream restructured the settings screens into
+    assembly/ and component/ packages, introduced AppContainer and split the
+    gesture data layer, upgraded to Gradle 9.9.1 / AGP 9.5.1 / Kotlin 2.4.21,
+    and removed UpdateManager and several legacy settings components.
+
+    Because the structural similarity of the settings pages was 0.11-0.18
+    (31 three-way merge conflicts, largest 1329 lines), the feature layer was
+    re-implanted onto the new upstream skeleton instead of merging conflict
+    markers. The trimming layer grew from 23 to 29 steps (the upstream
+    capability XML now declares two attributes as true, so the whole block is
+    replaced with all four capability bits explicitly false); the feature
+    layer grew from 41 to 53 steps (25 whole-file additions, 27 whole-file
+    patches with dual SHA256 verification, 1 version bump), with all 27 base
+    copies and 52 staged copies re-captured against the 5.3.2 tree.
+
+    Functional gaps found during the port were repaired rather than hidden
+    behind a compiling shell: the accessibility action executor and the
+    accessibility service had not received the fork's action logic at all
+    (a three-way merge restored all 33 actions, the 5-argument gesture
+    callback and the statistics repository, while keeping the iron-rule
+    removal of getWindows() window queries); the config import/export
+    allow-list was restored with all 18 fork-specific keys and the
+    clear-before-import semantics; quick notes and the four feature cards
+    left unreachable by the Navigation3 rewrite were mounted on a dedicated
+    FeatureSettingsScreen; the per-segment master switch was reconnected;
+    the battery-optimisation settings jump was restored to the -18 order
+    (start the settings activity first, start the permission monitor second);
+    and the hold-timeout explanatory strings were re-referenced so resource
+    shrinking keeps them in the APK.
+
+    The iron rule is unchanged: canRetrieveWindowContent, canTakeScreenshot,
+    canPerformGestures and canRequestFilterKeyEvents are all false with
+    accessibilityFlags=flagDefault (0x1), WeChatGuard drops every event after
+    reading only the package name, and verify_wechat_safe.py reports ALL PASS
+    (10 items). The gesture behaviour is byte-for-byte the -31 (= -28)
+    behaviour; the -29 / -30 stillness-circle experiment remains withdrawn.
+    Clean-tarball replay of the three layers reproduces the delivered source
+    byte-for-byte (197 files), with idempotence, --undo/re-apply, drift ABORT
+    and a 22/22 verification score. The release APK is 1,794,310 bytes,
+    R8-minified, single dex, arm64-v8a, v2-signed with the same local debug
+    keystore, and passed a 31/31 APK-level check.
+
+    A purely local git repository under _rebase532/inventory/ records the
+    clean 5.3.2 baseline and the feature tree as two commits. It has ZERO
+    remotes and has never been pushed; no GitHub write was performed for this
+    build. FEATURE-INVENTORY-5.3.2-32.md lists all 52 feature-layer file
+    deltas as a machine-readable map for the next upstream upgrade.
+    See DEVLOG-5.3.2-32.md for the full record.
+
+36. A thirty-third build was produced on 2026-11-25 as version 5.3.2-33 /
+    versionCode 55. It fixes a settings-screen layout defect reported on a
+    real device: the "Feature settings" entry card covered part of the
+    "Expand panel" and "App switch blacklist" tiles. The cause was not
+    spacing - in the narrow-window branch, MoreGridSection() and
+    FeatureEntryCard() were placed as two sibling children inside one
+    AnimatedVisibility { } content, and AnimatedVisibility does not lay out
+    multiple children linearly (they stack like a Box). The wide-window
+    branch was unaffected because it already used a Column. The fix wraps
+    both children in a Column(Modifier.fillMaxWidth()) and aligns the entry
+    card's horizontal padding with the grid (8 dp), removing a redundant
+    top padding. Exactly one feature-layer patch file changed; the iron rule,
+    gesture behaviour and FeatureActionGuard are untouched.
+
+    A pre-change milestone ZIP (1718/1718 SHA verified) allows a full
+    rollback to 5.3.2-32. The three-layer template was incrementally
+    re-synced: only that file's patched_sha256 and staged copy changed, the
+    other 52 step hashes were verified unchanged, and the version bump moved
+    to 33 / 55. Clean-tarball replay reproduces the delivered source
+    byte-for-byte (194 controlled files), with a 24/24 verification score
+    including two new structural assertions against layout regression,
+    idempotence, --undo/re-apply and drift ABORT. verify_wechat_safe.py
+    still reports ALL PASS (10 items): four capability bits false,
+    accessibilityFlags=flagDefault (0x1), WeChatGuard event-entry early
+    return. The release APK is 1,794,306 bytes, R8-minified, single dex,
+    arm64-v8a, v2-signed with the same local debug keystore, and passed a
+    31/31 APK-level check; its dex differs from 5.3.2-32, confirming the
+    fix reached the binary. No GitHub write was performed; authorization
+    still covers only build 26. See DEVLOG-5.3.2-33.md for the full record.
+
+37. A thirty-fourth build was produced on 2026-12-07 as version 5.3.3-34 /
+    versionCode 56. It follows upstream main HEAD 5.3.3 / commit
+    eba2610cf58a1324d52f730b604e8d7e674e0bcf (the published GitHub release was
+    still 5.3.2) and fixes launching a specific third-party shortcut, notably
+    a "LuanMing Drawer" (com.fengnian.folderdrawer) collection shortcut.
+    Upstream 5.3.2 -> 5.3.3 changed 169 files with zero additions or removals
+    and 24 modifications, all dependency bumps (Gradle 9.9.3, AGP 9.5.3,
+    lifecycle 2.11.1, navigation3 1.2.2, Compose BOM 2026.11.01, compileSdk
+    37.2) plus R8 dead-code cleanup. Because the structure was unchanged the
+    three-layer template was re-based incrementally rather than re-implanted:
+    features/base/ copies and base_sha256 values were re-captured against the
+    clean 5.3.3 trim+addon tree, then a 58/58 dual-hash self-consistency
+    assertion ruled out a false pass.
+
+    The shortcut defect was not in Android's Intent URI encoding: the local SDK
+    sources confirm that toUri(0)/parseUri(uri, 0) preserve component,
+    launchFlags, data and extras. It was a regression introduced by the 5.3.2
+    upstream UI refactor: the single-edge and back-tap configuration screens
+    stopped passing shortcutSlotKey to ActionSelectionDialog, so a picked
+    shortcut was written to the legacy global key and could not be resolved per
+    slot; and the whole expand-panel settings layer reverted to upstream code,
+    leaving its eight slots able to hold applications only. Both call sites now
+    pass the slot key, the expand-panel layer is reconnected to the slot-choice
+    dialog, ShortcutSelectionDialog(selectionKeys = ...) and clearSlot(), the
+    legacy global shortcut key remains an unconditional fallback for settings
+    upgraded from older builds, label lookup now matches the executor fallback,
+    and the launcher's degraded path scans the returned intent stack in reverse
+    for the first explicit component instead of trusting the last segment.
+
+    Two upstream 5.3.3 adaptations were required: LaunchBlockRule lost its
+    unused lastLaunchTime field, and Compose BOM 2026.11.01 marks the older
+    Slider / BasicTextField overloads deprecated, which under -Werror breaks
+    Kotlin compilation; five feature files now carry
+    @file:Suppress("DEPRECATION") with no behavioural rewrite. The iron rule,
+    gesture behaviour (still build 31 / 28), and FeatureActionGuard are
+    untouched.
+
+    A pre-change milestone ZIP (82,610,493 bytes, 1729/1729 SHA verified)
+    permits a full rollback to 5.3.2-33. The template is now 58 steps
+    (25 add / 32 patch / 1 bump) with 32 base copies and 57 staged copies;
+    the 5.3.2 template was archived. Clean-tarball replay reproduces the
+    delivered source byte-for-byte (194 controlled files), with a 36/36
+    verification score including new shortcut, layout and upstream-adaptation
+    regression assertions, idempotence, --undo/re-apply and drift ABORT.
+    verify_wechat_safe.py still reports ALL PASS (10 items). A 37/37 APK-level
+    check confirms badging, v2 signature, single dex, four capability bits
+    false, flags=0x1, CREATE_SHORTCUT queries and six shortcut-in-binary
+    evidences. The release APK is 1,843,554 bytes, R8-minified, arm64-v8a,
+    v2-signed with the same local debug keystore, and the offline rebuild from
+    the project root produced an identical SHA256. No GitHub write was
+    performed; authorization still covers only build 26. See
+    DEVLOG-5.3.3-34.md for the full record.

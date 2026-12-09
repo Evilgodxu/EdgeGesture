@@ -1,9 +1,5 @@
 package com.edgegesture.evilgodxu.screens.gesture
 
-import com.edgegesture.evilgodxu.data.gesture.VibrationMode
-import com.edgegesture.evilgodxu.data.gesture.saveVibrationMode
-import com.edgegesture.evilgodxu.data.gesture.saveVibrationStrength
-
 import android.Manifest
 import android.app.Activity
 import android.app.Application
@@ -19,15 +15,7 @@ import com.edgegesture.evilgodxu.data.gesture.BackTapMode
 import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.gestureSettingsFlow
-import com.edgegesture.evilgodxu.data.gesture.saveBottomEdgeHeight
-import com.edgegesture.evilgodxu.data.gesture.saveBottomEdgeWidthPercent
-import com.edgegesture.evilgodxu.data.gesture.saveBottomSegmentCount
 import com.edgegesture.evilgodxu.data.gesture.saveDoubleSwipeEnabled
-import com.edgegesture.evilgodxu.data.gesture.saveSwipeThenHold
-import com.edgegesture.evilgodxu.data.gesture.saveSwipeThresholdPx
-import com.edgegesture.evilgodxu.data.gesture.saveDoubleTapTimeoutMs
-import com.edgegesture.evilgodxu.data.gesture.saveHoldTimeoutMs
-import com.edgegesture.evilgodxu.data.gesture.saveTriggerOnThreshold
 import com.edgegesture.evilgodxu.data.gesture.saveGestureEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveAvoidKeyboardOverlap
 import com.edgegesture.evilgodxu.data.gesture.saveBackTapAction
@@ -38,16 +26,10 @@ import com.edgegesture.evilgodxu.data.gesture.saveBackTapRange
 import com.edgegesture.evilgodxu.data.gesture.saveBackTapSensitivity
 import com.edgegesture.evilgodxu.data.gesture.saveHideFromRecents
 import com.edgegesture.evilgodxu.data.gesture.saveHideOverlay
-import com.edgegesture.evilgodxu.data.gesture.saveLeftEdgeHeightPercent
-import com.edgegesture.evilgodxu.data.gesture.saveLeftEdgePositionPercent
-import com.edgegesture.evilgodxu.data.gesture.saveLeftEdgeWidth
-import com.edgegesture.evilgodxu.data.gesture.saveLeftSegmentCount
-import com.edgegesture.evilgodxu.data.gesture.saveRightEdgeHeightPercent
-import com.edgegesture.evilgodxu.data.gesture.saveRightEdgePositionPercent
-import com.edgegesture.evilgodxu.data.gesture.saveRightEdgeWidth
-import com.edgegesture.evilgodxu.data.gesture.saveRightSegmentCount
 import com.edgegesture.evilgodxu.data.gesture.saveVibrationEnabled
-import com.edgegesture.evilgodxu.data.app.AppRepository
+import com.edgegesture.evilgodxu.appContainer
+import com.edgegesture.evilgodxu.data.gesture.GestureStats
+import com.edgegesture.evilgodxu.data.gesture.StatsPeriod
 import com.edgegesture.evilgodxu.data.permission.PermissionMonitor
 import com.edgegesture.evilgodxu.data.permission.PermissionType
 import com.edgegesture.evilgodxu.log.CrashLogManager
@@ -69,14 +51,30 @@ class GestureSettingsViewModel(
     private val context get() = getApplication<Application>().applicationContext
     private val permissionMonitor = PermissionMonitor(context)
 
+    // 手势统计：数据来自统计仓库，页面只读
+    private val statsRepository = context.appContainer.gestureStatsRepository
+
+    val stats: StateFlow<GestureStats> = statsRepository.stats.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = GestureStats(),
+    )
+
+    val statsPeriod: StateFlow<StatsPeriod> = statsRepository.period.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = StatsPeriod.DAY_1,
+    )
+
+    fun setStatsPeriod(period: StatsPeriod) {
+        viewModelScope.launch { statsRepository.setPeriod(period) }
+    }
+
     // 独立的无障碍权限状态流，用于实时刷新
     private val _accessibilityEnabledFlow = MutableStateFlow(isAccessibilityServiceEnabled(context))
 
     // 权限状态流
     private val _permissionsFlow = MutableStateFlow(PermissionsState())
-
-    // 正在等待的权限类型
-    private val _waitingPermissionFlow = MutableStateFlow<PermissionType?>(null)
 
     // 权限监控任务
     private var permissionMonitorJob: Job? = null
@@ -92,8 +90,7 @@ class GestureSettingsViewModel(
         context.gestureSettingsFlow(),
         _accessibilityEnabledFlow,
         _permissionsFlow,
-        _waitingPermissionFlow
-    ) { settings, isAccessibilityEnabled, permissions, waitingPermission ->
+    ) { settings, isAccessibilityEnabled, permissions ->
         // 当无障碍权限未启用时，强制手势开关为关闭状态
         // 避免重复安装或权限被撤销后开关状态不一致的问题
         val effectiveGestureEnabled = settings.gestureEnabled && isAccessibilityEnabled
@@ -105,7 +102,6 @@ class GestureSettingsViewModel(
             notificationGranted = permissions.notificationGranted,
             batteryOptimized = permissions.batteryOptimized,
             queryAllPackagesGranted = permissions.queryAllPackagesGranted,
-            waitingPermission = waitingPermission,
         )
     }
         .stateIn(
@@ -122,31 +118,21 @@ class GestureSettingsViewModel(
     fun startPermissionMonitor(permissionType: PermissionType, activity: Activity) {
         // 取消之前的监控
         permissionMonitorJob?.cancel()
-        _waitingPermissionFlow.value = permissionType
 
         permissionMonitorJob = viewModelScope.launch {
-            // 【EG-FEATURE 5.3.0-18】只有真正发生「未授权 -> 已授权」才把应用拉回前台。
-            // 首帧即 true（服务实例残留 / 系统设置串滞后）时只刷新状态，
-            // 否则刚打开的系统设置页会被立刻抢回前台，表现为「点了去授权没反应」。
-            var seenUngranted = false
             permissionMonitor.monitorPermission(permissionType, intervalMs = 500)
                 .collect { granted ->
                     if (granted) {
-                        // 权限已授权，刷新状态
+                        // 权限已授权，刷新状态并返回应用
                         refreshPermissions()
-                        _waitingPermissionFlow.value = null
-                        if (seenUngranted) {
-                            // 将应用带回前台
-                            bringAppToFront(activity)
-                            // 如果是查询应用权限，重置黑名单初始化标志并重新扫描
-                            // 以便用完整权限重新初始化黑名单（包含所有系统应用）
-                            if (permissionType == PermissionType.QUERY_ALL_PACKAGES) {
-                                AppRepository.getInstance(context).onQueryPermissionGranted()
-                            }
+                        // 将应用带回前台
+                        bringAppToFront(activity)
+                        // 如果是查询应用权限，重置黑名单初始化标志并重新扫描
+                        // 以便用完整权限重新初始化黑名单（包含所有系统应用）
+                        if (permissionType == PermissionType.QUERY_ALL_PACKAGES) {
+                            context.appContainer.appRepository.onQueryPermissionGranted()
                         }
                         permissionMonitorJob?.cancel()
-                    } else {
-                        seenUngranted = true
                     }
                 }
         }
@@ -167,7 +153,6 @@ class GestureSettingsViewModel(
     fun stopPermissionMonitor() {
         permissionMonitorJob?.cancel()
         permissionMonitorJob = null
-        _waitingPermissionFlow.value = null
     }
 
     // 刷新无障碍服务状态，在从系统设置返回时调用
@@ -216,11 +201,6 @@ class GestureSettingsViewModel(
         }
     }
 
-    // 检查无障碍服务是否已启用
-    fun checkAccessibilityEnabled(): Boolean {
-        return isAccessibilityServiceEnabled(context)
-    }
-
     // 设置手势总开关
     fun setGestureEnabled(enabled: Boolean) {
         viewModelScope.launch {
@@ -246,83 +226,6 @@ class GestureSettingsViewModel(
     fun setAvoidKeyboardOverlap(enabled: Boolean) {
         viewModelScope.launch {
             context.saveAvoidKeyboardOverlap(enabled)
-        }
-    }
-
-    // 设置左侧边缘宽度
-    fun setLeftEdgeWidth(width: Int) {
-        viewModelScope.launch {
-            context.saveLeftEdgeWidth(width)
-        }
-    }
-
-    // 设置左侧边缘高度百分比
-    fun setLeftEdgeHeightPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveLeftEdgeHeightPercent(percent)
-        }
-    }
-
-    // 设置左侧边缘位置百分比
-    fun setLeftEdgePositionPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveLeftEdgePositionPercent(percent)
-        }
-    }
-
-    // 设置左侧边缘段数
-    fun setLeftSegmentCount(count: Int) {
-        viewModelScope.launch {
-            context.saveLeftSegmentCount(count)
-        }
-    }
-
-    // 设置右侧边缘宽度
-    fun setRightEdgeWidth(width: Int) {
-        viewModelScope.launch {
-            context.saveRightEdgeWidth(width)
-        }
-    }
-
-    // 设置右侧边缘高度百分比
-    fun setRightEdgeHeightPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveRightEdgeHeightPercent(percent)
-        }
-    }
-
-    // 设置右侧边缘位置百分比
-    fun setRightEdgePositionPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveRightEdgePositionPercent(percent)
-        }
-    }
-
-    // 设置右侧边缘段数
-    fun setRightSegmentCount(count: Int) {
-        viewModelScope.launch {
-            context.saveRightSegmentCount(count)
-        }
-    }
-
-    // 设置底部边缘高度
-    fun setBottomEdgeHeight(height: Int) {
-        viewModelScope.launch {
-            context.saveBottomEdgeHeight(height)
-        }
-    }
-
-    // 设置底部边缘宽度百分比
-    fun setBottomEdgeWidthPercent(percent: Int) {
-        viewModelScope.launch {
-            context.saveBottomEdgeWidthPercent(percent)
-        }
-    }
-
-    // 设置底部边缘段数
-    fun setBottomSegmentCount(count: Int) {
-        viewModelScope.launch {
-            context.saveBottomSegmentCount(count)
         }
     }
 
@@ -376,53 +279,11 @@ class GestureSettingsViewModel(
         }
     }
 
-    // 【EG-FEATURE】设置震动反馈模式 / 自定义强度
-    fun setVibrationMode(mode: VibrationMode) {
-        viewModelScope.launch {
-            context.saveVibrationMode(mode)
-            EdgeGestureAccessibilityService.updateSettings(context)
-        }
-    }
-
-    fun setVibrationStrength(strength: Int) {
-        viewModelScope.launch {
-            context.saveVibrationStrength(strength)
-            EdgeGestureAccessibilityService.updateSettings(context)
-        }
-    }
-
     // 设置二次滑动开关
     fun setDoubleSwipeEnabled(enabled: Boolean) {
         viewModelScope.launch {
             context.saveDoubleSwipeEnabled(enabled)
         }
-    }
-
-    // 【EG-FEATURE 5.2.2-13】长按与滑动顺序总开关；即时刷新无障碍服务的设置快照
-    fun setSwipeThenHold(enabled: Boolean) {
-        viewModelScope.launch {
-            context.saveSwipeThenHold(enabled)
-            EdgeGestureAccessibilityService.updateSettings(context)
-        }
-    }
-
-    // 【EG-FEATURE 5.2.2-16】行为参数：每次保存后即时刷新服务设置快照，无需重启无障碍服务
-    private fun refreshAfterSave() = EdgeGestureAccessibilityService.updateSettings(context)
-
-    fun setSwipeThresholdPx(value: Int) {
-        viewModelScope.launch { context.saveSwipeThresholdPx(value); refreshAfterSave() }
-    }
-
-    fun setDoubleTapTimeoutMs(value: Int) {
-        viewModelScope.launch { context.saveDoubleTapTimeoutMs(value); refreshAfterSave() }
-    }
-
-    fun setHoldTimeoutMs(value: Int) {
-        viewModelScope.launch { context.saveHoldTimeoutMs(value); refreshAfterSave() }
-    }
-
-    fun setTriggerOnThreshold(enabled: Boolean) {
-        viewModelScope.launch { context.saveTriggerOnThreshold(enabled); refreshAfterSave() }
     }
 
 }

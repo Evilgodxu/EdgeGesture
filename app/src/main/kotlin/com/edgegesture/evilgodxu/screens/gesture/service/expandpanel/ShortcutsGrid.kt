@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.edgegesture.evilgodxu.R
+import com.edgegesture.evilgodxu.appContainer
 import com.edgegesture.evilgodxu.data.app.AppRepository
 
 @Composable
@@ -53,7 +54,7 @@ fun ShortcutsGrid(
     onLaunchApp: (String, Int) -> Unit,
     onFreeformToggle: (Int, Boolean) -> Unit,
     showTitle: Boolean = true,
-    appRepository: AppRepository = AppRepository.getInstance(LocalContext.current),
+    appRepository: AppRepository = LocalContext.current.appContainer.appRepository,
     // 【EG-FEATURE 5.2.2-11】槽位也能放快捷方式：目标 Intent URI 与展示名
     shortcutUris: List<String?> = emptyList(),
     shortcutLabels: List<String?> = emptyList(),
