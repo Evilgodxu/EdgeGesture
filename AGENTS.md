@@ -133,12 +133,14 @@ screens/<page>/
 - 代码变更时同步更新，不留过期注释。
 - 不写内容溯源与背景交代（「曾经」「来自某版本」这类），历史交给 git。
 
-## Git 与变更纪律
+## 提交与交付
 
-- 提交信息用中文，`type: 描述`（`feat` / `fix` / `refactor` / `build` / `docs` / `ci`），与现有 `git log` 保持一致。
-- 删除须指定精确路径、逐条列举、分批执行；严禁通配符匹配或递归大范围删除；删除前确认存在可回退存档（下线功能移入 `archive/removed-features/` 并保留对应资源副本）。
-- 实现方式不得通过以下手段掩盖真实修改范围：跨层内联到职责无关的类、以分散状态标志绕过类型系统、对既有回调接口二次包装。
-- 调用链路取最短：不设只做转发的中间层；拆分以抑制碎片化为界，聚合以上帝类为界。
+- 提交信息用 `type(scope): 中文描述`，type 取 `feat` / `fix` / `refactor` / `build` / `docs` / `perf`；正文说明为什么改。
+- 版本号提升单独一笔 `build: 升级版本号至 x.y.z`。
+- 多行消息用 Bash heredoc（`git commit -F - <<'MSG'`）；本机是 Git Bash，不要用 PowerShell here-string。未推送时用 `git commit --amend -F -` 改正，已推送不改写历史。
+- 改动落地并验证后构建 `./gradlew :app:assembleRelease`，把 `app/build/outputs/apk/release/EchoTideMusic-<versionName>-arm64-v8a.apk` 作为对话内附件卡片直接交付；交付前确认产物修改时间晚于最后一次代码改动。
+- 用户要求推送时，先推代码，再问一句是否顺带发 GitHub Release。tag 用版本号：先 `git tag -a` 并推 tag 再建 Release（短 SHA 传给 `target_commitish` 会被判为无效 tag），标题 `EchoTideMusic-<versionName>`，附件就是同一份 arm64 APK。
+- Release 正文面向使用者写，不堆提交信息：开头一句概述本次主题，再分「新增 / 改进 / 修复」列要点（没内容的分节就不写），条目讲清改了什么、为什么值得注意；结尾给安装说明（架构、覆盖安装）与 `compare` 完整变更链接。
 
 ## 未明确决策
 
