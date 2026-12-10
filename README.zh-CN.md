@@ -11,10 +11,10 @@
 ![Release](https://img.shields.io/github/v/release/Evilgodxu/EdgeGesture?style=flat-square&color=4f46e5)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Android-brightgreen)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-purple)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-purple)
 ![AGP](https://img.shields.io/badge/AGP-9.5.3-blue)
-![Gradle](https://img.shields.io/badge/Gradle-9.9.1-blue)
-![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.09.00-blue)
+![Gradle](https://img.shields.io/badge/Gradle-9.9.4-blue)
+![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-blue)
 ![minSdk](https://img.shields.io/badge/minSdk-34-orange)
 ![targetSdk](https://img.shields.io/badge/targetSdk-37-orange)
 
