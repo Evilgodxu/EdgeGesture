@@ -14,6 +14,7 @@ enum class GestureAction(val value: String) {
     POWER_MENU("power_menu"),
     LOCK_SCREEN("lock_screen"),
     SCREENSHOT("screenshot"),
+    NOTIFICATION_SHADE("notification_shade"),
     FREEFORM_MODE("freeform_mode"),
     EXPAND_PANEL("expand_panel"),
     // 扫一扫

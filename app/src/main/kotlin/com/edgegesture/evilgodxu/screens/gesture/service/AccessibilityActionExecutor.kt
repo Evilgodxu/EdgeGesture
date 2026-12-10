@@ -113,6 +113,7 @@ class AccessibilityActionExecutor(
             GestureAction.POWER_MENU -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
             GestureAction.LOCK_SCREEN -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             GestureAction.SCREENSHOT -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
+            GestureAction.NOTIFICATION_SHADE -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
             GestureAction.FREEFORM_MODE -> launchCurrentAppInFreeform()
             GestureAction.EXPAND_PANEL -> showExpandPanel()
             GestureAction.ALIPAY_SCAN -> launchScanAlipay()
