@@ -38,7 +38,11 @@ object GestureSettingsKeys {
     val TRIGGER_FEEDBACK_ENABLED = booleanPreferencesKey("trigger_feedback_enabled")
     val TRIGGER_FEEDBACK_WIDTH = intPreferencesKey("trigger_feedback_width")
     val TRIGGER_FEEDBACK_COLOR = intPreferencesKey("trigger_feedback_color")
+    val TRIGGER_FEEDBACK_COLOR_SEGMENT_2 = intPreferencesKey("trigger_feedback_color_segment_2")
+    val TRIGGER_FEEDBACK_COLOR_SEGMENT_3 = intPreferencesKey("trigger_feedback_color_segment_3")
     val TRIGGER_FEEDBACK_TRANSPARENCY = intPreferencesKey("trigger_feedback_transparency")
+    // 分段之间的缝隙（dp），触发区、反馈带与小白条共用
+    val SEGMENT_GAP = intPreferencesKey("segment_gap")
 
     // 底部小白条
     val BAR_VISIBLE = booleanPreferencesKey("bar_visible")

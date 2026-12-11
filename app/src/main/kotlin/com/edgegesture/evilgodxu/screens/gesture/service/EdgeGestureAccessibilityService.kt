@@ -207,7 +207,9 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
             this,
             gestureDetector,
             { onEdgeViewAttachFailed() },
-            { position, pressed -> feedbackOverlayManager.onPressed(position, pressed) },
+            { position, segmentIndex, pressed ->
+                feedbackOverlayManager.onPressed(position, segmentIndex, pressed)
+            },
             { position, deltaX, deltaY ->
                 feedbackOverlayManager.onEdgeDrag(position, deltaX, deltaY)
             },
@@ -303,6 +305,7 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     private fun requiresEdgeRebuild(old: GestureSettingsState, new: GestureSettingsState): Boolean =
         old.gestureEnabled != new.gestureEnabled ||
             old.hideOverlay != new.hideOverlay ||
+            old.edgeAppearance.segmentGap != new.edgeAppearance.segmentGap ||
             old.leftEdgeWidth != new.leftEdgeWidth ||
             old.leftEdgeHeightPercent != new.leftEdgeHeightPercent ||
             old.leftEdgePositionPercent != new.leftEdgePositionPercent ||

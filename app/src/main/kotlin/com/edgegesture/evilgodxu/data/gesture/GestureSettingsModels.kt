@@ -9,7 +9,13 @@ enum class EdgePosition {
 data class EdgeAppearance(
     val feedbackEnabled: Boolean = true,
     val feedbackWidth: Int = DEFAULT_FEEDBACK_WIDTH,
+    // 第1段反馈色，单段时即为整体反馈色
     val feedbackColor: Int = DEFAULT_FEEDBACK_COLOR,
+    // 分段启用后第2、3段各自独立的反馈色，按段号在三边之间共享
+    val feedbackColorSegment2: Int = DEFAULT_FEEDBACK_COLOR,
+    val feedbackColorSegment3: Int = DEFAULT_FEEDBACK_COLOR,
+    // 分段之间留出的缝隙（dp），同时作用于触发区、反馈带与小白条的分段
+    val segmentGap: Int = DEFAULT_SEGMENT_GAP,
     // 透明度：100% 表示完全透明，0% 表示完全不透明
     val feedbackTransparency: Int = DEFAULT_FEEDBACK_TRANSPARENCY,
     val barVisible: Boolean = false,
@@ -18,8 +24,16 @@ data class EdgeAppearance(
     val barBottomMargin: Int = DEFAULT_BAR_MARGIN,
     val barColor: Int = DEFAULT_BAR_COLOR,
 ) {
+    // 段号从 0 起：0/1/2 对应第1/2/3段
+    fun feedbackColorAt(segmentIndex: Int): Int = when (segmentIndex) {
+        1 -> feedbackColorSegment2
+        2 -> feedbackColorSegment3
+        else -> feedbackColor
+    }
+
     // 反馈带渲染色：颜色只存 RGB，透明度在这里换算成 alpha
-    val feedbackArgb: Int get() = withTransparency(feedbackColor, feedbackTransparency)
+    fun feedbackArgbAt(segmentIndex: Int): Int =
+        withTransparency(feedbackColorAt(segmentIndex), feedbackTransparency)
 
     // 小白条渲染色：不透明度固定为系统手势条的观感，不单独暴露成设置项
     val barArgb: Int get() = withAlpha(barColor, BAR_ALPHA)
@@ -28,6 +42,7 @@ data class EdgeAppearance(
         const val DEFAULT_FEEDBACK_WIDTH = 12
         const val DEFAULT_FEEDBACK_COLOR = 0xFFFFFFFF.toInt()
         const val DEFAULT_FEEDBACK_TRANSPARENCY = 20
+        const val DEFAULT_SEGMENT_GAP = 1
         const val DEFAULT_BAR_WIDTH = 144
         const val DEFAULT_BAR_HEIGHT = 4
         const val DEFAULT_BAR_MARGIN = 5
@@ -38,6 +53,8 @@ data class EdgeAppearance(
         const val FEEDBACK_WIDTH_RANGE_MAX = 120
         const val TRANSPARENCY_RANGE_MIN = 0
         const val TRANSPARENCY_RANGE_MAX = 100
+        const val SEGMENT_GAP_RANGE_MIN = 0
+        const val SEGMENT_GAP_RANGE_MAX = 12
         const val BAR_WIDTH_RANGE_MIN = 40
         const val BAR_WIDTH_RANGE_MAX = 240
         const val BAR_HEIGHT_RANGE_MIN = 2

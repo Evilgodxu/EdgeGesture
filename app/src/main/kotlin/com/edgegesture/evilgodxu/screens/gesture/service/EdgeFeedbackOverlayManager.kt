@@ -13,10 +13,12 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withSave
@@ -26,23 +28,28 @@ import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.log.CrashLogManager
 
 // 触发反馈与底部小白条的普通悬浮窗：TYPE_APPLICATION_OVERLAY，不占用无障碍悬浮层级。
-// 反馈带只在按下时显示，静止态的触发区仍由 AccessibilityEdgeViewManager 负责，两者互不影响
+// 反馈带只在按下时显示，静止态的触发区仍由 AccessibilityEdgeViewManager 负责，两者互不影响。
+// 分段启用后反馈带按段独立建窗，每段使用自己的颜色
 class EdgeFeedbackOverlayManager(private val context: Context) {
+
+    private data class FeedbackKey(val position: EdgePosition, val segmentIndex: Int)
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private val feedbackViews = mutableMapOf<EdgePosition, View>()
-    private val feedbackParams = mutableMapOf<EdgePosition, WindowManager.LayoutParams>()
+    private val feedbackViews = mutableMapOf<FeedbackKey, View>()
+    private val feedbackParams = mutableMapOf<FeedbackKey, WindowManager.LayoutParams>()
     // 延迟淡出与收敛隐藏分开两条定时线：淡出只管视觉，隐藏由定时器保证，动画被打断也不会残留
-    private val fadeRunnables = mutableMapOf<EdgePosition, Runnable>()
-    private val concealRunnables = mutableMapOf<EdgePosition, Runnable>()
+    private val fadeRunnables = mutableMapOf<FeedbackKey, Runnable>()
+    private val concealRunnables = mutableMapOf<FeedbackKey, Runnable>()
     // 位图按尺寸与颜色缓存，设置不变时不重复生成
-    private val renderKeys = mutableMapOf<EdgePosition, String>()
+    private val renderKeys = mutableMapOf<FeedbackKey, String>()
 
     private var barContainer: FrameLayout? = null
-    private var barView: View? = null
+    private var barView: LinearLayout? = null
     private var barParams: WindowManager.LayoutParams? = null
+    // 段数或配色变化时才重建小白条的分段视图
+    private var barRenderKey = ""
 
     // 优先普通悬浮窗；没有悬浮窗权限时退回无障碍悬浮层，避免开关打开却毫无反应
     private var windowType = 0
@@ -66,7 +73,16 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         windowType = type
 
         if (settings.edgeAppearance.feedbackEnabled) {
-            EdgePosition.entries.forEach { ensureFeedbackWindow(it, settings) }
+            // 反馈窗口与可点击触发区按同一份分段布局建立，段数减少后多余的窗口一并移除
+            val desired = buildSet {
+                EdgePosition.entries.forEach { position ->
+                    repeat(settings.segmentCountAt(position).coerceAtLeast(0)) { index ->
+                        ensureFeedbackWindow(position, index, settings)
+                        add(FeedbackKey(position, index))
+                    }
+                }
+            }
+            (feedbackViews.keys - desired).forEach(::removeFeedbackWindow)
         } else {
             removeFeedbackWindows()
         }
@@ -75,7 +91,7 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
 
     // 按下时淡入，松手后保持一拍再淡出。动画由 ViewPropertyAnimator 驱动，
     // 跟随设备刷新率，高刷屏不需要额外适配
-    fun onPressed(position: EdgePosition, pressed: Boolean) {
+    fun onPressed(position: EdgePosition, segmentIndex: Int, pressed: Boolean) {
         if (position == EdgePosition.BOTTOM) {
             // 提示条的跟随与回弹独立于触发反馈开关
             if (pressed) barView?.animate()?.cancel() else reboundBar()
@@ -83,9 +99,17 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
 
         val settings = lastSettings ?: return
         if (!settings.edgeAppearance.feedbackEnabled) return
-        val view = feedbackViews[position] ?: return
+        val key = FeedbackKey(position, segmentIndex)
+        val view = feedbackViews[key] ?: return
 
-        cancelPending(position)
+        // 换段按下时立刻收掉同一边上先前的残留反馈，避免两段同时发光
+        if (pressed) {
+            feedbackViews.forEach { (other, otherView) ->
+                if (other.position == position && other != key) hideImmediately(other, otherView)
+            }
+        }
+
+        cancelPending(key)
         view.animate().cancel()
         if (pressed) {
             // 新一轮按下可能发生在上一次动作的兜底清扫之前，先撤销清扫
@@ -101,7 +125,7 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         }
 
         val fade = Runnable {
-            fadeRunnables.remove(position)
+            fadeRunnables.remove(key)
             view.animate().cancel()
             view.animate()
                 .alpha(0f)
@@ -109,15 +133,15 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
                 .setInterpolator(DecelerateInterpolator())
                 .start()
             val conceal = Runnable {
-                concealRunnables.remove(position)
+                concealRunnables.remove(key)
                 view.animate().cancel()
                 view.alpha = 1f
                 view.visibility = View.INVISIBLE
             }
-            concealRunnables[position] = conceal
+            concealRunnables[key] = conceal
             mainHandler.postDelayed(conceal, FADE_OUT_MS)
         }
-        fadeRunnables[position] = fade
+        fadeRunnables[key] = fade
         mainHandler.postDelayed(fade, HOLD_MS)
     }
 
@@ -153,8 +177,8 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
 
     // 只复位没有待播动画的视图，正常流程早就隐藏，这里是卡住的那些
     private val orphanSweep = Runnable {
-        feedbackViews.forEach { (position, view) ->
-            if (fadeRunnables.containsKey(position) || concealRunnables.containsKey(position)) {
+        feedbackViews.forEach { (key, view) ->
+            if (fadeRunnables.containsKey(key) || concealRunnables.containsKey(key)) {
                 return@forEach
             }
             view.animate().cancel()
@@ -163,9 +187,16 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         }
     }
 
-    private fun cancelPending(position: EdgePosition) {
-        fadeRunnables.remove(position)?.let(mainHandler::removeCallbacks)
-        concealRunnables.remove(position)?.let(mainHandler::removeCallbacks)
+    private fun hideImmediately(key: FeedbackKey, view: View) {
+        cancelPending(key)
+        view.animate().cancel()
+        view.alpha = 1f
+        view.visibility = View.INVISIBLE
+    }
+
+    private fun cancelPending(key: FeedbackKey) {
+        fadeRunnables.remove(key)?.let(mainHandler::removeCallbacks)
+        concealRunnables.remove(key)?.let(mainHandler::removeCallbacks)
     }
 
     fun release() {
@@ -180,8 +211,15 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         density = context.resources.displayMetrics.density
     }
 
-    private fun ensureFeedbackWindow(position: EdgePosition, settings: GestureSettingsState) {
+    private fun ensureFeedbackWindow(
+        position: EdgePosition,
+        segmentIndex: Int,
+        settings: GestureSettingsState,
+    ) {
         val appearance = settings.edgeAppearance
+        val segment = edgeSegmentBounds(position, screenWidth, screenHeight, density, settings)
+            .getOrNull(segmentIndex) ?: return
+        val thicknessPx = (appearance.feedbackWidth * density).toInt().coerceAtLeast(1)
         val widthPx: Int
         val heightPx: Int
         val gravity: Int
@@ -190,36 +228,37 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
 
         when (position) {
             EdgePosition.LEFT -> {
-                widthPx = (appearance.feedbackWidth * density).toInt().coerceAtLeast(1)
-                heightPx = (screenHeight * settings.leftEdgeHeightPercent / 100).coerceAtLeast(1)
+                widthPx = thicknessPx
+                heightPx = segment.length.coerceAtLeast(1)
                 x = 0
-                y = ((screenHeight - heightPx) * settings.leftEdgePositionPercent / 100)
+                y = segment.start
                 gravity = Gravity.START or Gravity.TOP
             }
 
             EdgePosition.RIGHT -> {
-                widthPx = (appearance.feedbackWidth * density).toInt().coerceAtLeast(1)
-                heightPx = (screenHeight * settings.rightEdgeHeightPercent / 100).coerceAtLeast(1)
+                widthPx = thicknessPx
+                heightPx = segment.length.coerceAtLeast(1)
                 x = 0
-                y = ((screenHeight - heightPx) * settings.rightEdgePositionPercent / 100)
+                y = segment.start
                 gravity = Gravity.END or Gravity.TOP
             }
 
             EdgePosition.BOTTOM -> {
-                widthPx = (screenWidth * settings.bottomEdgeWidthPercent / 100).coerceAtLeast(1)
-                heightPx = (appearance.feedbackWidth * density).toInt().coerceAtLeast(1)
-                x = (screenWidth - widthPx) / 2
+                widthPx = segment.length.coerceAtLeast(1)
+                heightPx = thicknessPx
+                x = segment.start
                 y = 0
                 gravity = Gravity.BOTTOM or Gravity.START
             }
         }
 
-        val view = feedbackViews[position] ?: View(context).apply {
+        val key = FeedbackKey(position, segmentIndex)
+        val view = feedbackViews[key] ?: View(context).apply {
             visibility = View.INVISIBLE
         }
-        val params = feedbackParams[position] ?: overlayParams(widthPx, heightPx, gravity, x, y).also {
-            feedbackViews[position] = view
-            feedbackParams[position] = it
+        val params = feedbackParams[key] ?: overlayParams(widthPx, heightPx, gravity, x, y).also {
+            feedbackViews[key] = view
+            feedbackParams[key] = it
             safeAdd(view, it)
         }
 
@@ -229,10 +268,11 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         params.x = x
         params.y = y
 
-        val renderKey = "$widthPx:$heightPx:${appearance.feedbackArgb}"
-        if (renderKeys[position] != renderKey) {
-            view.background = featheredBand(position, widthPx, heightPx, appearance.feedbackArgb)
-            renderKeys[position] = renderKey
+        val argb = appearance.feedbackArgbAt(segmentIndex)
+        val renderKey = "$widthPx:$heightPx:$argb"
+        if (renderKeys[key] != renderKey) {
+            view.background = featheredBand(position, widthPx, heightPx, argb)
+            renderKeys[key] = renderKey
         }
         if (view.windowToken != null) safeUpdate(view, params)
     }
@@ -251,10 +291,11 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         val windowWidth = widthPx + padX * 2
         val windowHeight = heightPx + padY * 2
 
-        val bar = barView ?: View(context).also { barView = it }
-        val container = barContainer ?: FrameLayout(context).also {
-            barContainer = it
-            it.addView(bar, FrameLayout.LayoutParams(widthPx, heightPx, Gravity.CENTER))
+        val container = barContainer ?: FrameLayout(context).also { barContainer = it }
+        val bar = barView ?: LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            container.addView(this, FrameLayout.LayoutParams(widthPx, heightPx, Gravity.CENTER))
+            barView = this
         }
 
         (bar.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
@@ -262,6 +303,15 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
             lp.height = heightPx
             lp.gravity = Gravity.CENTER
             bar.layoutParams = lp
+        }
+
+        // 小白条跟随底边段数切分，段数、颜色与缝隙不变时不重建子视图
+        val segmentCount = settings.bottomSegmentCount.coerceAtLeast(1)
+        val renderKey = "$segmentCount:${appearance.segmentGap}:$heightPx:" +
+            "${appearance.barArgb}:${appearance.barHeight}"
+        if (barRenderKey != renderKey) {
+            rebuildBarSegments(bar, segmentCount, appearance)
+            barRenderKey = renderKey
         }
 
         val params = barParams ?: overlayParams(
@@ -281,8 +331,27 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         bar.animate().cancel()
         bar.translationX = 0f
         bar.translationY = 0f
-        bar.background = barDrawable(appearance)
         if (container.windowToken != null) safeUpdate(container, params)
+    }
+
+    // 底边分段后小白条按同样段数切开，段间缝隙与触发区、反馈带一致
+    private fun rebuildBarSegments(
+        bar: LinearLayout,
+        segmentCount: Int,
+        appearance: EdgeAppearance,
+    ) {
+        bar.removeAllViews()
+        val gapPx = if (segmentCount > 1) {
+            (appearance.segmentGap * density).toInt()
+        } else {
+            0
+        }
+        repeat(segmentCount) { index ->
+            val segment = View(context).apply { background = barSegmentDrawable(appearance) }
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            if (index > 0) lp.marginStart = gapPx
+            bar.addView(segment, lp)
+        }
     }
 
     // Gravity.BOTTOM 下 y 表示距底部的距离，正值向上；写负值会把窗口推到底部之外
@@ -291,7 +360,8 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
 
     // 反馈带：以边缘中点为圆心的椭圆径向渐变。
     // 用椭圆等值线而不是两轴独立线性衰减，亮度从边缘中点按弧形扩散，
-    // 四个角落自然归零，不会出现直线边界造成的长方形感
+    // 四个角落自然归零，不会出现直线边界造成的长方形感。
+    // 分段时每段独占一个窗口，椭圆在段的两端归零，段间自然断开
     private fun featheredBand(
         position: EdgePosition,
         widthPx: Int,
@@ -343,7 +413,7 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         return bitmap.toDrawable(context.resources)
     }
 
-    private fun barDrawable(appearance: EdgeAppearance): GradientDrawable =
+    private fun barSegmentDrawable(appearance: EdgeAppearance): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = appearance.barHeight * density / 2f
@@ -374,11 +444,16 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         this.y = y
     }
 
+    private fun removeFeedbackWindow(key: FeedbackKey) {
+        cancelPending(key)
+        feedbackViews.remove(key)?.let(::safeRemove)
+        feedbackParams.remove(key)
+        renderKeys.remove(key)
+    }
+
     private fun removeFeedbackWindows() {
-        feedbackViews.forEach { (_, view) -> safeRemove(view) }
-        feedbackViews.clear()
-        feedbackParams.clear()
-        renderKeys.clear()
+        feedbackViews.keys.toList().forEach(::removeFeedbackWindow)
+        // 兜底：清掉没有对应窗口却仍在排队的定时线
         fadeRunnables.values.forEach(mainHandler::removeCallbacks)
         fadeRunnables.clear()
         concealRunnables.values.forEach(mainHandler::removeCallbacks)
@@ -390,6 +465,7 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         barContainer = null
         barView = null
         barParams = null
+        barRenderKey = ""
     }
 
     private fun removeAllWindows() {

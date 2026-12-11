@@ -35,7 +35,22 @@ class EdgeAppearanceTest {
         )
 
         // 20% 透明度对应 80% 不透明
-        assertEquals(withAlpha(0xFF00FF00.toInt(), 80), appearance.feedbackArgb)
+        assertEquals(withAlpha(0xFF00FF00.toInt(), 80), appearance.feedbackArgbAt(0))
+    }
+
+    @Test
+    fun `分段反馈色按段号取用各自颜色`() {
+        val appearance = EdgeAppearance(
+            feedbackColor = 0xFFFF0000.toInt(),
+            feedbackColorSegment2 = 0xFF00FF00.toInt(),
+            feedbackColorSegment3 = 0xFF0000FF.toInt(),
+        )
+
+        assertEquals(0xFFFF0000.toInt(), appearance.feedbackColorAt(0))
+        assertEquals(0xFF00FF00.toInt(), appearance.feedbackColorAt(1))
+        assertEquals(0xFF0000FF.toInt(), appearance.feedbackColorAt(2))
+        // 越界段号回落到第1段，避免异常索引
+        assertEquals(0xFFFF0000.toInt(), appearance.feedbackColorAt(3))
     }
 
     @Test

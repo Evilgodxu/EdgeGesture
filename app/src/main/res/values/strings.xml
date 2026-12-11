@@ -312,6 +312,8 @@
     <string name="trigger_feedback_enabled_desc">按住边缘时叠加一层柔光，松手淡出</string>
     <string name="trigger_feedback_width_title">反馈宽度</string>
     <string name="trigger_feedback_color_title">反馈颜色</string>
+    <string name="trigger_feedback_segment_color_title">第%d段颜色</string>
+    <string name="trigger_feedback_segment_gap_title">分段间距</string>
     <string name="trigger_feedback_opacity_title">反馈透明度</string>
 
     <string name="bar_section">底部小白条</string>

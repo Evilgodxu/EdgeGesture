@@ -15,8 +15,9 @@ class AccessibilityEdgeViewManager(
     private val context: Context,
     private val gestureDetector: AccessibilityGestureDetector,
     private val onAttachFailed: ((WindowManager.BadTokenException) -> Unit)? = null,
-    // 只透出按下与松开，用于叠加触发反馈层，不参与本类的绘制与判定
-    private val onEdgePressed: ((EdgePosition, Boolean) -> Unit)? = null,
+    // 只透出按下与松开，用于叠加触发反馈层，不参与本类的绘制与判定；
+    // 带上段号，反馈层才能只点亮被按下的那一段
+    private val onEdgePressed: ((EdgePosition, Int, Boolean) -> Unit)? = null,
     // 只透出滑动位移，用于底部提示条的跟随动画
     private val onEdgeDrag: ((EdgePosition, Float, Float) -> Unit)? = null,
 ) {
@@ -50,90 +51,51 @@ class AccessibilityEdgeViewManager(
 
         // 创建左侧边缘触摸区域视图（根据段数动态创建）
         val leftWidthPx = (settings.leftEdgeWidth * density).toInt()
-        val leftTotalHeightPx = (screenHeight * settings.leftEdgeHeightPercent / 100)
-        val leftBaseY = ((screenHeight - leftTotalHeightPx) * settings.leftEdgePositionPercent / 100)
-        val leftGapPx = if (settings.leftSegmentCount > 1) (1 * density).toInt() else 0
-        val leftSegmentHeight = if (settings.leftSegmentCount > 1) {
-            (leftTotalHeightPx - leftGapPx * (settings.leftSegmentCount - 1)) / settings.leftSegmentCount
-        } else {
-            leftTotalHeightPx
-        }
-
-        for (i in 0 until settings.leftSegmentCount) {
-            val y = leftBaseY + i * leftSegmentHeight + i * leftGapPx
-            val height = if (i == settings.leftSegmentCount - 1) {
-                leftTotalHeightPx - i * leftSegmentHeight - i * leftGapPx
-            } else {
-                leftSegmentHeight
+        edgeSegmentBounds(EdgePosition.LEFT, screenWidth, screenHeight, density, settings)
+            .forEachIndexed { index, segment ->
+                leftParamsList.add(
+                    createLayoutParams(
+                        width = leftWidthPx,
+                        height = segment.length,
+                        gravity = Gravity.START or Gravity.TOP,
+                        x = 0,
+                        y = segment.start,
+                    )
+                )
+                leftEdgeViews.add(createEdgeView(EdgePosition.LEFT, index, settingsProvider))
             }
-            val params = createLayoutParams(
-                width = leftWidthPx,
-                height = height,
-                gravity = Gravity.START or Gravity.TOP,
-                x = 0,
-                y = y
-            )
-            leftParamsList.add(params)
-            leftEdgeViews.add(createEdgeView(EdgePosition.LEFT, i, settingsProvider))
-        }
 
         // 创建右侧边缘触摸区域视图（根据段数动态创建）
         val rightWidthPx = (settings.rightEdgeWidth * density).toInt()
-        val rightTotalHeightPx = (screenHeight * settings.rightEdgeHeightPercent / 100)
-        val rightBaseY = ((screenHeight - rightTotalHeightPx) * settings.rightEdgePositionPercent / 100)
-        val rightGapPx = if (settings.rightSegmentCount > 1) (1 * density).toInt() else 0
-        val rightSegmentHeight = if (settings.rightSegmentCount > 1) {
-            (rightTotalHeightPx - rightGapPx * (settings.rightSegmentCount - 1)) / settings.rightSegmentCount
-        } else {
-            rightTotalHeightPx
-        }
-
-        for (i in 0 until settings.rightSegmentCount) {
-            val y = rightBaseY + i * rightSegmentHeight + i * rightGapPx
-            val height = if (i == settings.rightSegmentCount - 1) {
-                rightTotalHeightPx - i * rightSegmentHeight - i * rightGapPx
-            } else {
-                rightSegmentHeight
+        edgeSegmentBounds(EdgePosition.RIGHT, screenWidth, screenHeight, density, settings)
+            .forEachIndexed { index, segment ->
+                rightParamsList.add(
+                    createLayoutParams(
+                        width = rightWidthPx,
+                        height = segment.length,
+                        gravity = Gravity.END or Gravity.TOP,
+                        x = 0,
+                        y = segment.start,
+                    )
+                )
+                rightEdgeViews.add(createEdgeView(EdgePosition.RIGHT, index, settingsProvider))
             }
-            val params = createLayoutParams(
-                width = rightWidthPx,
-                height = height,
-                gravity = Gravity.END or Gravity.TOP,
-                x = 0,
-                y = y
-            )
-            rightParamsList.add(params)
-            rightEdgeViews.add(createEdgeView(EdgePosition.RIGHT, i, settingsProvider))
-        }
 
         // 创建底部边缘触摸区域视图（根据段数动态创建）
         val bottomHeightPx = (settings.bottomEdgeHeight * density).toInt()
-        val bottomTotalWidthPx = (screenWidth * settings.bottomEdgeWidthPercent / 100)
-        val bottomGapPx = if (settings.bottomSegmentCount > 1) (1 * density).toInt() else 0
-        val bottomSegmentWidth = if (settings.bottomSegmentCount > 1) {
-            (bottomTotalWidthPx - bottomGapPx * (settings.bottomSegmentCount - 1)) / settings.bottomSegmentCount
-        } else {
-            bottomTotalWidthPx
-        }
-        val bottomBaseX = (screenWidth - bottomTotalWidthPx) / 2
-
-        for (i in 0 until settings.bottomSegmentCount) {
-            val x = bottomBaseX + i * bottomSegmentWidth + i * bottomGapPx
-            val width = if (i == settings.bottomSegmentCount - 1) {
-                bottomTotalWidthPx - i * bottomSegmentWidth - i * bottomGapPx
-            } else {
-                bottomSegmentWidth
+        edgeSegmentBounds(EdgePosition.BOTTOM, screenWidth, screenHeight, density, settings)
+            .forEachIndexed { index, segment ->
+                bottomParamsList.add(
+                    createLayoutParams(
+                        width = segment.length,
+                        height = bottomHeightPx,
+                        gravity = Gravity.BOTTOM or Gravity.START,
+                        x = segment.start,
+                        y = 0,
+                    )
+                )
+                bottomEdgeViews.add(createEdgeView(EdgePosition.BOTTOM, index, settingsProvider))
             }
-            val params = createLayoutParams(
-                width = width,
-                height = bottomHeightPx,
-                gravity = Gravity.BOTTOM or Gravity.START,
-                x = x,
-                y = 0
-            )
-            bottomParamsList.add(params)
-            bottomEdgeViews.add(createEdgeView(EdgePosition.BOTTOM, i, settingsProvider))
-        }
     }
 
     private fun createLayoutParams(
@@ -168,7 +130,7 @@ class AccessibilityEdgeViewManager(
             position,
             segmentIndex,
             settingsProvider,
-            { pressed -> onEdgePressed?.invoke(position, pressed) },
+            { pressed -> onEdgePressed?.invoke(position, segmentIndex, pressed) },
             { deltaX, deltaY -> onEdgeDrag?.invoke(position, deltaX, deltaY) },
         )
         return edgeView
@@ -258,26 +220,15 @@ class AccessibilityEdgeViewManager(
 
         // 更新左侧边缘视图位置和尺寸
         val leftWidthPx = (settings.leftEdgeWidth * density).toInt()
-        val leftTotalHeightPx = (screenHeight * settings.leftEdgeHeightPercent / 100)
-        val leftBaseY = ((screenHeight - leftTotalHeightPx) * settings.leftEdgePositionPercent / 100)
-        val leftGapPx = if (settings.leftSegmentCount > 1) (1 * density).toInt() else 0
-        val leftSegmentHeight = if (settings.leftSegmentCount > 1) {
-            (leftTotalHeightPx - leftGapPx * (settings.leftSegmentCount - 1)) / settings.leftSegmentCount
-        } else {
-            leftTotalHeightPx
-        }
-
+        val leftSegments = edgeSegmentBounds(
+            EdgePosition.LEFT, screenWidth, screenHeight, density, settings
+        )
         leftEdgeViews.forEachIndexed { index, view ->
             val params = leftParamsList.getOrNull(index) ?: return@forEachIndexed
-            val y = leftBaseY + index * leftSegmentHeight + index * leftGapPx
-            val height = if (index == settings.leftSegmentCount - 1) {
-                leftTotalHeightPx - index * leftSegmentHeight - index * leftGapPx
-            } else {
-                leftSegmentHeight
-            }
+            val segment = leftSegments.getOrNull(index) ?: return@forEachIndexed
             params.width = leftWidthPx
-            params.height = height
-            params.y = y
+            params.height = segment.length
+            params.y = segment.start
             applyEdgeBackground(view, settings.hideOverlay)
             try {
                 windowManager.updateViewLayout(view, params)
@@ -288,26 +239,15 @@ class AccessibilityEdgeViewManager(
 
         // 更新右侧边缘视图位置和尺寸
         val rightWidthPx = (settings.rightEdgeWidth * density).toInt()
-        val rightTotalHeightPx = (screenHeight * settings.rightEdgeHeightPercent / 100)
-        val rightBaseY = ((screenHeight - rightTotalHeightPx) * settings.rightEdgePositionPercent / 100)
-        val rightGapPx = if (settings.rightSegmentCount > 1) (1 * density).toInt() else 0
-        val rightSegmentHeight = if (settings.rightSegmentCount > 1) {
-            (rightTotalHeightPx - rightGapPx * (settings.rightSegmentCount - 1)) / settings.rightSegmentCount
-        } else {
-            rightTotalHeightPx
-        }
-
+        val rightSegments = edgeSegmentBounds(
+            EdgePosition.RIGHT, screenWidth, screenHeight, density, settings
+        )
         rightEdgeViews.forEachIndexed { index, view ->
             val params = rightParamsList.getOrNull(index) ?: return@forEachIndexed
-            val y = rightBaseY + index * rightSegmentHeight + index * rightGapPx
-            val height = if (index == settings.rightSegmentCount - 1) {
-                rightTotalHeightPx - index * rightSegmentHeight - index * rightGapPx
-            } else {
-                rightSegmentHeight
-            }
+            val segment = rightSegments.getOrNull(index) ?: return@forEachIndexed
             params.width = rightWidthPx
-            params.height = height
-            params.y = y
+            params.height = segment.length
+            params.y = segment.start
             applyEdgeBackground(view, settings.hideOverlay)
             try {
                 windowManager.updateViewLayout(view, params)
@@ -318,26 +258,15 @@ class AccessibilityEdgeViewManager(
 
         // 更新底部边缘视图位置和尺寸
         val bottomHeightPx = (settings.bottomEdgeHeight * density).toInt()
-        val bottomTotalWidthPx = (screenWidth * settings.bottomEdgeWidthPercent / 100)
-        val bottomGapPx = if (settings.bottomSegmentCount > 1) (1 * density).toInt() else 0
-        val bottomSegmentWidth = if (settings.bottomSegmentCount > 1) {
-            (bottomTotalWidthPx - bottomGapPx * (settings.bottomSegmentCount - 1)) / settings.bottomSegmentCount
-        } else {
-            bottomTotalWidthPx
-        }
-        val bottomBaseX = (screenWidth - bottomTotalWidthPx) / 2
-
+        val bottomSegments = edgeSegmentBounds(
+            EdgePosition.BOTTOM, screenWidth, screenHeight, density, settings
+        )
         bottomEdgeViews.forEachIndexed { index, view ->
             val params = bottomParamsList.getOrNull(index) ?: return@forEachIndexed
-            val x = bottomBaseX + index * bottomSegmentWidth + index * bottomGapPx
-            val width = if (index == settings.bottomSegmentCount - 1) {
-                bottomTotalWidthPx - index * bottomSegmentWidth - index * bottomGapPx
-            } else {
-                bottomSegmentWidth
-            }
-            params.width = width
+            val segment = bottomSegments.getOrNull(index) ?: return@forEachIndexed
+            params.width = segment.length
             params.height = bottomHeightPx
-            params.x = x
+            params.x = segment.start
             applyEdgeBackground(view, settings.hideOverlay)
             try {
                 windowManager.updateViewLayout(view, params)

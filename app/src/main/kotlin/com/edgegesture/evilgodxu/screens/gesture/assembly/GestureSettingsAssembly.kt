@@ -205,6 +205,11 @@ fun GestureSettingsAssembly(
             AnimatedVisibility(visible = settings.gestureEnabled) {
                 EdgeAppearanceSection(
                     appearance = settings.edgeAppearance,
+                    segmentCount = maxOf(
+                        settings.leftSegmentCount,
+                        settings.rightSegmentCount,
+                        settings.bottomSegmentCount,
+                    ),
                     onEvent = onEdgeAppearanceEvent,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
@@ -297,6 +302,11 @@ private fun GestureConfigSections(
     )
     EdgeAppearanceSection(
         appearance = settings.edgeAppearance,
+        segmentCount = maxOf(
+            settings.leftSegmentCount,
+            settings.rightSegmentCount,
+            settings.bottomSegmentCount,
+        ),
         onEvent = onEdgeAppearanceEvent,
     )
     MoreGridSection(

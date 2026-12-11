@@ -47,15 +47,20 @@ import com.edgegesture.evilgodxu.ui.component.SwitchRow
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// 取色目标：同一个对话框服务三种颜色，确认后按目标回写对应设置
+// 取色目标：同一个对话框服务分段反馈色与小白条颜色，确认后按目标回写对应设置
 // 触发反馈与底部小白条的区块。
 // 静止态的触发区渲染保持不变，这里只配置按下时才出现的反馈层与常驻提示条
-private enum class ColorTarget { FEEDBACK, BAR }
+private sealed interface ColorTarget {
+    data class Feedback(val segmentIndex: Int) : ColorTarget
+    data object Bar : ColorTarget
+}
 
 // 取色对话框只服务本区块，按区块内弹层处理，状态留在这里
+// segmentCount：三边中最大的段数，决定要列出几段的独立配色
 @Composable
 fun EdgeAppearanceSection(
     appearance: EdgeAppearance,
+    segmentCount: Int,
     onEvent: (EdgeAppearanceEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -78,11 +83,34 @@ fun EdgeAppearanceSection(
                     unit = stringResource(R.string.unit_dp),
                     onValueChange = { onEvent(EdgeAppearanceEvent.SetFeedbackWidth(it)) },
                 )
-                ColorSettingRow(
-                    title = stringResource(R.string.trigger_feedback_color_title),
-                    color = appearance.feedbackColor,
-                    onClick = { colorTarget = ColorTarget.FEEDBACK },
-                )
+                if (segmentCount > 1) {
+                    // 缝隙同时作用于触发区、反馈带与小白条，避免各层分段位置不一致
+                    SliderSettingRow(
+                        title = stringResource(R.string.trigger_feedback_segment_gap_title),
+                        value = appearance.segmentGap,
+                        range = EdgeAppearance.SEGMENT_GAP_RANGE_MIN..
+                            EdgeAppearance.SEGMENT_GAP_RANGE_MAX,
+                        unit = stringResource(R.string.unit_dp),
+                        onValueChange = { onEvent(EdgeAppearanceEvent.SetSegmentGap(it)) },
+                    )
+                    // 分段后每段独立配色，段号与边缘配置页一致；单段时仍是整体反馈色
+                    repeat(segmentCount) { index ->
+                        ColorSettingRow(
+                            title = stringResource(
+                                R.string.trigger_feedback_segment_color_title,
+                                index + 1,
+                            ),
+                            color = appearance.feedbackColorAt(index),
+                            onClick = { colorTarget = ColorTarget.Feedback(index) },
+                        )
+                    }
+                } else {
+                    ColorSettingRow(
+                        title = stringResource(R.string.trigger_feedback_color_title),
+                        color = appearance.feedbackColor,
+                        onClick = { colorTarget = ColorTarget.Feedback(0) },
+                    )
+                }
                 SliderSettingRow(
                     title = stringResource(R.string.trigger_feedback_opacity_title),
                     value = appearance.feedbackTransparency,
@@ -129,26 +157,28 @@ fun EdgeAppearanceSection(
                 ColorSettingRow(
                     title = stringResource(R.string.bar_color_title),
                     color = appearance.barColor,
-                    onClick = { colorTarget = ColorTarget.BAR },
+                    onClick = { colorTarget = ColorTarget.Bar },
                 )
             }
         }
     }
 
     colorTarget?.let { target ->
+        val currentColor = when (target) {
+            is ColorTarget.Feedback -> appearance.feedbackColorAt(target.segmentIndex)
+            ColorTarget.Bar -> appearance.barColor
+        }
         ColorPickerDialog(
-            currentColor = Color(
-                when (target) {
-                    ColorTarget.FEEDBACK -> appearance.feedbackColor
-                    ColorTarget.BAR -> appearance.barColor
-                }
-            ),
+            currentColor = Color(currentColor),
             onDismiss = { colorTarget = null },
             onConfirm = { picked ->
                 val argb = picked.toArgb()
                 when (target) {
-                    ColorTarget.FEEDBACK -> onEvent(EdgeAppearanceEvent.SetFeedbackColor(argb))
-                    ColorTarget.BAR -> onEvent(EdgeAppearanceEvent.SetBarColor(argb))
+                    is ColorTarget.Feedback -> onEvent(
+                        EdgeAppearanceEvent.SetFeedbackSegmentColor(target.segmentIndex, argb)
+                    )
+
+                    ColorTarget.Bar -> onEvent(EdgeAppearanceEvent.SetBarColor(argb))
                 }
                 colorTarget = null
             },

@@ -81,8 +81,13 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
                 ?: EdgeAppearance.DEFAULT_FEEDBACK_WIDTH,
             feedbackColor = this[GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR]
                 ?: EdgeAppearance.DEFAULT_FEEDBACK_COLOR,
+            feedbackColorSegment2 = this[GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR_SEGMENT_2]
+                ?: EdgeAppearance.DEFAULT_FEEDBACK_COLOR,
+            feedbackColorSegment3 = this[GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR_SEGMENT_3]
+                ?: EdgeAppearance.DEFAULT_FEEDBACK_COLOR,
             feedbackTransparency = this[GestureSettingsKeys.TRIGGER_FEEDBACK_TRANSPARENCY]
                 ?: EdgeAppearance.DEFAULT_FEEDBACK_TRANSPARENCY,
+            segmentGap = this[GestureSettingsKeys.SEGMENT_GAP] ?: EdgeAppearance.DEFAULT_SEGMENT_GAP,
             barVisible = this[GestureSettingsKeys.BAR_VISIBLE] ?: false,
             barWidth = this[GestureSettingsKeys.BAR_WIDTH] ?: EdgeAppearance.DEFAULT_BAR_WIDTH,
             barHeight = this[GestureSettingsKeys.BAR_HEIGHT] ?: EdgeAppearance.DEFAULT_BAR_HEIGHT,
@@ -312,9 +317,15 @@ suspend fun Context.saveFeedbackWidth(widthDp: Int) = withContext(Dispatchers.IO
     }
 }
 
-suspend fun Context.saveFeedbackColor(color: Int) = withContext(Dispatchers.IO) {
+// 触发反馈颜色按段写入：段号从 0 起，0/1/2 对应第1/2/3段，其余值回落到第1段
+suspend fun Context.saveFeedbackSegmentColor(segmentIndex: Int, color: Int) = withContext(Dispatchers.IO) {
+    val key = when (segmentIndex) {
+        1 -> GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR_SEGMENT_2
+        2 -> GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR_SEGMENT_3
+        else -> GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR
+    }
     gestureDataStore.edit { prefs ->
-        prefs[GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR] = opaqueRgb(color)
+        prefs[key] = opaqueRgb(color)
     }
 }
 
@@ -325,6 +336,14 @@ suspend fun Context.saveFeedbackTransparency(transparency: Int) = withContext(Di
                 EdgeAppearance.TRANSPARENCY_RANGE_MIN,
                 EdgeAppearance.TRANSPARENCY_RANGE_MAX,
             )
+    }
+}
+
+// 分段间距：三边触发区、反馈带与小白条共用同一个缝隙宽度
+suspend fun Context.saveSegmentGap(gapDp: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.SEGMENT_GAP] =
+            gapDp.coerceIn(EdgeAppearance.SEGMENT_GAP_RANGE_MIN, EdgeAppearance.SEGMENT_GAP_RANGE_MAX)
     }
 }
 

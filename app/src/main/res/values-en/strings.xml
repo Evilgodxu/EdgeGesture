@@ -315,6 +315,8 @@
     <string name="trigger_feedback_enabled_desc">Adds a soft glow at the edge while a finger is down, fading out on release</string>
     <string name="trigger_feedback_width_title">Feedback width</string>
     <string name="trigger_feedback_color_title">Feedback color</string>
+    <string name="trigger_feedback_segment_color_title">Segment %d color</string>
+    <string name="trigger_feedback_segment_gap_title">Segment gap</string>
     <string name="trigger_feedback_opacity_title">Feedback opacity</string>
 
     <string name="bar_section">Bottom bar</string>

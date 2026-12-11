@@ -22,10 +22,11 @@ import com.edgegesture.evilgodxu.data.gesture.saveBarHeight
 import com.edgegesture.evilgodxu.data.gesture.saveBarVisible
 import com.edgegesture.evilgodxu.data.gesture.saveBarWidth
 import com.edgegesture.evilgodxu.data.gesture.saveDoubleSwipeEnabled
-import com.edgegesture.evilgodxu.data.gesture.saveFeedbackColor
+import com.edgegesture.evilgodxu.data.gesture.saveFeedbackSegmentColor
 import com.edgegesture.evilgodxu.data.gesture.saveFeedbackEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveFeedbackTransparency
 import com.edgegesture.evilgodxu.data.gesture.saveFeedbackWidth
+import com.edgegesture.evilgodxu.data.gesture.saveSegmentGap
 import com.edgegesture.evilgodxu.data.gesture.saveGestureEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveAvoidKeyboardOverlap
 import com.edgegesture.evilgodxu.data.gesture.saveBackTapAction
@@ -304,9 +305,11 @@ class GestureSettingsViewModel(
                     context.saveFeedbackEnabled(event.enabled)
 
                 is EdgeAppearanceEvent.SetFeedbackWidth -> context.saveFeedbackWidth(event.widthDp)
-                is EdgeAppearanceEvent.SetFeedbackColor -> context.saveFeedbackColor(event.color)
+                is EdgeAppearanceEvent.SetFeedbackSegmentColor ->
+                    context.saveFeedbackSegmentColor(event.segmentIndex, event.color)
                 is EdgeAppearanceEvent.SetFeedbackTransparency ->
                     context.saveFeedbackTransparency(event.transparency)
+                is EdgeAppearanceEvent.SetSegmentGap -> context.saveSegmentGap(event.gapDp)
 
                 is EdgeAppearanceEvent.SetBarVisible -> context.saveBarVisible(event.visible)
                 is EdgeAppearanceEvent.SetBarWidth -> context.saveBarWidth(event.widthDp)

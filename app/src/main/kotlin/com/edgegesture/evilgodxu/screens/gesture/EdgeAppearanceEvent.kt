@@ -5,8 +5,10 @@ package com.edgegesture.evilgodxu.screens.gesture
 sealed interface EdgeAppearanceEvent {
     data class SetFeedbackEnabled(val enabled: Boolean) : EdgeAppearanceEvent
     data class SetFeedbackWidth(val widthDp: Int) : EdgeAppearanceEvent
-    data class SetFeedbackColor(val color: Int) : EdgeAppearanceEvent
+    // 段号从 0 起：0/1/2 对应第1/2/3段
+    data class SetFeedbackSegmentColor(val segmentIndex: Int, val color: Int) : EdgeAppearanceEvent
     data class SetFeedbackTransparency(val transparency: Int) : EdgeAppearanceEvent
+    data class SetSegmentGap(val gapDp: Int) : EdgeAppearanceEvent
     data class SetBarVisible(val visible: Boolean) : EdgeAppearanceEvent
     data class SetBarWidth(val widthDp: Int) : EdgeAppearanceEvent
     data class SetBarHeight(val heightDp: Int) : EdgeAppearanceEvent
