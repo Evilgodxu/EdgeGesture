@@ -57,10 +57,12 @@ private sealed interface ColorTarget {
 
 // 取色对话框只服务本区块，按区块内弹层处理，状态留在这里
 // segmentCount：三边中最大的段数，决定要列出几段的独立配色
+// bottomSegmentCount：底边段数，决定小白条是独立定宽还是跟随真实分段
 @Composable
 fun EdgeAppearanceSection(
     appearance: EdgeAppearance,
     segmentCount: Int,
+    bottomSegmentCount: Int,
     onEvent: (EdgeAppearanceEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -133,13 +135,16 @@ fun EdgeAppearanceSection(
                     checked = appearance.barVisible,
                     onCheckedChange = { onEvent(EdgeAppearanceEvent.SetBarVisible(it)) },
                 )
-                SliderSettingRow(
-                    title = stringResource(R.string.bar_width_title),
-                    value = appearance.barWidth,
-                    range = EdgeAppearance.BAR_WIDTH_RANGE_MIN..EdgeAppearance.BAR_WIDTH_RANGE_MAX,
-                    unit = stringResource(R.string.unit_dp),
-                    onValueChange = { onEvent(EdgeAppearanceEvent.SetBarWidth(it)) },
-                )
+                // 分段后小白条宽度由底边真实分段决定，宽度设置只在单段时生效
+                if (bottomSegmentCount <= 1) {
+                    SliderSettingRow(
+                        title = stringResource(R.string.bar_width_title),
+                        value = appearance.barWidth,
+                        range = EdgeAppearance.BAR_WIDTH_RANGE_MIN..EdgeAppearance.BAR_WIDTH_RANGE_MAX,
+                        unit = stringResource(R.string.unit_dp),
+                        onValueChange = { onEvent(EdgeAppearanceEvent.SetBarWidth(it)) },
+                    )
+                }
                 SliderSettingRow(
                     title = stringResource(R.string.bar_height_title),
                     value = appearance.barHeight,

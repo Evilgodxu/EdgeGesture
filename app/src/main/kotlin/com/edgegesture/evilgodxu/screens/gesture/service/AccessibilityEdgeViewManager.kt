@@ -18,8 +18,8 @@ class AccessibilityEdgeViewManager(
     // 只透出按下与松开，用于叠加触发反馈层，不参与本类的绘制与判定；
     // 带上段号，反馈层才能只点亮被按下的那一段
     private val onEdgePressed: ((EdgePosition, Int, Boolean) -> Unit)? = null,
-    // 只透出滑动位移，用于底部提示条的跟随动画
-    private val onEdgeDrag: ((EdgePosition, Float, Float) -> Unit)? = null,
+    // 只透出滑动位移，带上段号，用于底部提示条按被拖动的那一段跟随
+    private val onEdgeDrag: ((EdgePosition, Int, Float, Float) -> Unit)? = null,
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
@@ -131,7 +131,7 @@ class AccessibilityEdgeViewManager(
             segmentIndex,
             settingsProvider,
             { pressed -> onEdgePressed?.invoke(position, segmentIndex, pressed) },
-            { deltaX, deltaY -> onEdgeDrag?.invoke(position, deltaX, deltaY) },
+            { deltaX, deltaY -> onEdgeDrag?.invoke(position, segmentIndex, deltaX, deltaY) },
         )
         return edgeView
     }

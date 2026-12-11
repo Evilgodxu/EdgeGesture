@@ -210,6 +210,7 @@ fun GestureSettingsAssembly(
                         settings.rightSegmentCount,
                         settings.bottomSegmentCount,
                     ),
+                    bottomSegmentCount = settings.bottomSegmentCount,
                     onEvent = onEdgeAppearanceEvent,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
@@ -307,6 +308,7 @@ private fun GestureConfigSections(
             settings.rightSegmentCount,
             settings.bottomSegmentCount,
         ),
+        bottomSegmentCount = settings.bottomSegmentCount,
         onEvent = onEdgeAppearanceEvent,
     )
     MoreGridSection(

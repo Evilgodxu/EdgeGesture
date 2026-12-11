@@ -210,8 +210,8 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
             { position, segmentIndex, pressed ->
                 feedbackOverlayManager.onPressed(position, segmentIndex, pressed)
             },
-            { position, deltaX, deltaY ->
-                feedbackOverlayManager.onEdgeDrag(position, deltaX, deltaY)
+            { position, segmentIndex, deltaX, deltaY ->
+                feedbackOverlayManager.onEdgeDrag(position, segmentIndex, deltaX, deltaY)
             },
         )
 

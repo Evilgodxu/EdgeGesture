@@ -13,12 +13,10 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withSave
@@ -46,7 +44,14 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
     private val renderKeys = mutableMapOf<FeedbackKey, String>()
 
     private var barContainer: FrameLayout? = null
-    private var barView: LinearLayout? = null
+    private var barView: FrameLayout? = null
+    // 与分段一一对应的子视图，跟随与回弹只作用于被按下的那一段
+    private val barSegmentViews = mutableListOf<View>()
+    // 分段在屏幕上的绝对区间与竖直可移动量：用来把跟随位移限制在屏幕内，
+    // 否则条会被屏幕或窗口边界裁掉
+    private val barSegmentSpans = mutableListOf<EdgeSegmentBounds>()
+    private var barTopRoom = 0f
+    private var barBottomRoom = 0f
     private var barParams: WindowManager.LayoutParams? = null
     // 段数或配色变化时才重建小白条的分段视图
     private var barRenderKey = ""
@@ -93,8 +98,12 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
     // 跟随设备刷新率，高刷屏不需要额外适配
     fun onPressed(position: EdgePosition, segmentIndex: Int, pressed: Boolean) {
         if (position == EdgePosition.BOTTOM) {
-            // 提示条的跟随与回弹独立于触发反馈开关
-            if (pressed) barView?.animate()?.cancel() else reboundBar()
+            // 提示条的跟随与回弹独立于触发反馈开关，且只作用于当前按下的分段
+            if (pressed) {
+                barSegmentViews.getOrNull(segmentIndex)?.animate()?.cancel()
+            } else {
+                reboundBarSegment(segmentIndex)
+            }
         }
 
         val settings = lastSettings ?: return
@@ -145,20 +154,26 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         mainHandler.postDelayed(fade, HOLD_MS)
     }
 
-    // 底部滑动时小白条二维跟手：手指往哪滑就往哪偏一点，松手回弹原位
-    fun onEdgeDrag(position: EdgePosition, deltaX: Float, deltaY: Float) {
+    // 底部滑动时小白条二维跟手：只有被拖动的分段跟着手指偏移，其余分段保持原位。
+    // 偏移量同时受阻尼限幅与屏幕余量约束，保证分段不会滑出屏幕被裁掉
+    fun onEdgeDrag(position: EdgePosition, segmentIndex: Int, deltaX: Float, deltaY: Float) {
         if (position != EdgePosition.BOTTOM) return
-        val view = barView ?: return
+        val view = barSegmentViews.getOrNull(segmentIndex) ?: return
+        val span = barSegmentSpans.getOrNull(segmentIndex) ?: return
         if (barContainer?.windowToken == null) return
         view.animate().cancel()
         val maxX = BAR_FOLLOW_MAX_X_DP * density
         val maxY = BAR_FOLLOW_MAX_Y_DP * density
-        view.translationX = (deltaX * BAR_FOLLOW_DAMPING).coerceIn(-maxX, maxX)
-        view.translationY = (deltaY * BAR_FOLLOW_DAMPING).coerceIn(-maxY, maxY)
+        val minTx = -minOf(maxX, span.start.toFloat())
+        val maxTx = minOf(maxX, (screenWidth - span.start - span.length).toFloat())
+        val minTy = -minOf(maxY, barTopRoom)
+        val maxTy = minOf(maxY, barBottomRoom)
+        view.translationX = (deltaX * BAR_FOLLOW_DAMPING).coerceIn(minTx, maxTx.coerceAtLeast(minTx))
+        view.translationY = (deltaY * BAR_FOLLOW_DAMPING).coerceIn(minTy, maxTy.coerceAtLeast(minTy))
     }
 
-    private fun reboundBar() {
-        val view = barView ?: return
+    private fun reboundBarSegment(segmentIndex: Int) {
+        val view = barSegmentViews.getOrNull(segmentIndex) ?: return
         if (barContainer?.windowToken == null) return
         view.animate()
             .translationX(0f)
@@ -283,43 +298,73 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
             removeBar()
             return
         }
-        val widthPx = (appearance.barWidth * density).toInt().coerceAtLeast(1)
         val heightPx = (appearance.barHeight * density).toInt().coerceAtLeast(1)
         // 窗口四周留出与跟随限幅等宽的透明余量，条在容器内移动才不会被窗口边界裁掉
         val padX = (BAR_FOLLOW_MAX_X_DP * density).toInt()
         val padY = (BAR_FOLLOW_MAX_Y_DP * density).toInt()
-        val windowWidth = widthPx + padX * 2
+
+        // 分段时小白条与底边触发段一一对齐：起点与每段宽度直接取真实分段布局，
+        // 单段时仍由小白条宽度设置决定
+        val absolute: List<EdgeSegmentBounds>
+        val gravity: Int
+        val x: Int
+        if (settings.bottomSegmentCount > 1) {
+            val raw = edgeSegmentBounds(EdgePosition.BOTTOM, screenWidth, screenHeight, density, settings)
+            if (raw.isEmpty()) {
+                removeBar()
+                return
+            }
+            absolute = raw
+            gravity = Gravity.BOTTOM or Gravity.START
+            x = raw.first().start - padX
+        } else {
+            val widthPx = (appearance.barWidth * density).toInt().coerceAtLeast(1)
+            absolute = listOf(EdgeSegmentBounds((screenWidth - widthPx) / 2, widthPx))
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            x = 0
+        }
+        val spanStart = absolute.first().start
+        val segments = absolute.map { EdgeSegmentBounds(it.start - spanStart, it.length) }
+        val spanWidth = segments.last().start + segments.last().length
+        val windowWidth = spanWidth + padX * 2
         val windowHeight = heightPx + padY * 2
 
         val container = barContainer ?: FrameLayout(context).also { barContainer = it }
-        val bar = barView ?: LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            container.addView(this, FrameLayout.LayoutParams(widthPx, heightPx, Gravity.CENTER))
-            barView = this
+        val bar = barView ?: FrameLayout(context).also {
+            // 分段容器铺满整个窗口（含四周余量），分段子视图在容器内部偏移，
+            // 跟随位移始终落在容器范围内，不会被任何一层裁剪掉
+            container.addView(it, FrameLayout.LayoutParams(windowWidth, windowHeight, Gravity.CENTER))
+            barView = it
         }
 
         (bar.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = widthPx
-            lp.height = heightPx
+            lp.width = windowWidth
+            lp.height = windowHeight
             lp.gravity = Gravity.CENTER
             bar.layoutParams = lp
         }
 
-        // 小白条跟随底边段数切分，段数、颜色与缝隙不变时不重建子视图
-        val segmentCount = settings.bottomSegmentCount.coerceAtLeast(1)
-        val renderKey = "$segmentCount:${appearance.segmentGap}:$heightPx:" +
-            "${appearance.barArgb}:${appearance.barHeight}"
+        // 段数与每段区间不变时复用现有分段视图
+        val renderKey = "$heightPx:${appearance.barArgb}:${appearance.barHeight}:" +
+            segments.joinToString(",") { "${it.start}:${it.length}" }
         if (barRenderKey != renderKey) {
-            rebuildBarSegments(bar, segmentCount, appearance)
+            rebuildBarSegments(bar, segments, heightPx, padX, padY, appearance)
             barRenderKey = renderKey
         }
+
+        // 记录每段在屏幕上的绝对区间与竖直余量，拖动时据此裁掉越界位移
+        barSegmentSpans.clear()
+        barSegmentSpans.addAll(absolute)
+        val barBottomPx = barOffsetPx(appearance)
+        barBottomRoom = barBottomPx.toFloat()
+        barTopRoom = (screenHeight - barBottomPx - heightPx).coerceAtLeast(0).toFloat()
 
         val params = barParams ?: overlayParams(
             windowWidth,
             windowHeight,
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-            0,
-            barOffsetPx(appearance) - padY,
+            gravity,
+            x,
+            barBottomPx - padY,
         ).also {
             barParams = it
             safeAdd(container, it)
@@ -327,30 +372,30 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
 
         params.width = windowWidth
         params.height = windowHeight
-        params.y = barOffsetPx(appearance) - padY
-        bar.animate().cancel()
-        bar.translationX = 0f
-        bar.translationY = 0f
+        params.gravity = gravity
+        params.x = x
+        params.y = barBottomPx - padY
         if (container.windowToken != null) safeUpdate(container, params)
     }
 
-    // 底边分段后小白条按同样段数切开，段间缝隙与触发区、反馈带一致
+    // 分段视图按真实段区间摆放；容器自带跟随余量，这里把余量一并算进左上外边距
     private fun rebuildBarSegments(
-        bar: LinearLayout,
-        segmentCount: Int,
+        bar: FrameLayout,
+        segments: List<EdgeSegmentBounds>,
+        heightPx: Int,
+        padX: Int,
+        padY: Int,
         appearance: EdgeAppearance,
     ) {
         bar.removeAllViews()
-        val gapPx = if (segmentCount > 1) {
-            (appearance.segmentGap * density).toInt()
-        } else {
-            0
-        }
-        repeat(segmentCount) { index ->
-            val segment = View(context).apply { background = barSegmentDrawable(appearance) }
-            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-            if (index > 0) lp.marginStart = gapPx
-            bar.addView(segment, lp)
+        barSegmentViews.clear()
+        segments.forEach { segment ->
+            val view = View(context).apply { background = barSegmentDrawable(appearance) }
+            val lp = FrameLayout.LayoutParams(segment.length, heightPx)
+            lp.leftMargin = padX + segment.start
+            lp.topMargin = padY
+            bar.addView(view, lp)
+            barSegmentViews.add(view)
         }
     }
 
@@ -466,6 +511,10 @@ class EdgeFeedbackOverlayManager(private val context: Context) {
         barView = null
         barParams = null
         barRenderKey = ""
+        barSegmentViews.clear()
+        barSegmentSpans.clear()
+        barTopRoom = 0f
+        barBottomRoom = 0f
     }
 
     private fun removeAllWindows() {
