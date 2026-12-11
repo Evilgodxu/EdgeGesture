@@ -30,10 +30,11 @@
 - **Up to 3 segments per edge** — every segment carries its own action set
 - **9 actions per segment** — swipe and long-press-swipe in three directions, plus tap / double tap / long press
 - **Custom trigger area** — edge width, height / position percent and segment count, with a live preview
+- **Segment gap** — the gap between segments is adjustable and applies to the trigger areas, feedback glow and bottom bar alike
 - **Double swipe** — in fullscreen or landscape mode two consecutive swipes are required to trigger
 - **Vibration** feedback on trigger
-- **Trigger feedback** — a soft radial glow fades in along the pressed edge and out on release, with adjustable width, colour and transparency
-- **Bottom home bar** — an optional pill that mirrors the system gesture bar, with its own width, height, bottom margin and colour; it leans toward the drag as you swipe along the bottom edge and springs back on release
+- **Trigger feedback** — a soft radial glow fades in along the pressed edge and out on release, with adjustable width, colour and transparency; each segment can use its own colour once segmented
+- **Bottom home bar** — an optional pill that mirrors the system gesture bar, with its own width, height, bottom margin and colour; it leans toward the drag as you swipe along the bottom edge and springs back on release. When the bottom edge is segmented, the bar splits by the real segment widths and only the pressed segment follows the drag
 - **Overlay controls** — hide the trigger area, hide the app from Recents, and disable the trigger area while the keyboard is open
 - **Statistics** — gesture-trigger and launch-block counts over 1 / 7 / 30-day periods
 
