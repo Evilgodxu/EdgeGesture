@@ -78,6 +78,7 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     }
 
     private lateinit var edgeViewManager: AccessibilityEdgeViewManager
+    private lateinit var feedbackOverlayManager: EdgeFeedbackOverlayManager
     private lateinit var actionExecutor: AccessibilityActionExecutor
     private lateinit var gestureDetector: AccessibilityGestureDetector
     private var backTapDetector: BackTapDetector? = null
@@ -142,6 +143,8 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
                     } else {
                         edgeViewManager.removeEdgeViews()
                     }
+                    // 小白条只受自身开关控制，与手势开关无关；反馈带随设置同步几何与配色
+                    feedbackOverlayManager.sync(latestSettings)
                 }
             }
         }
@@ -199,7 +202,16 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
 
         actionExecutor = AccessibilityActionExecutor(this)
         gestureDetector = AccessibilityGestureDetector(this)
-        edgeViewManager = AccessibilityEdgeViewManager(this, gestureDetector) { onEdgeViewAttachFailed() }
+        feedbackOverlayManager = EdgeFeedbackOverlayManager(this)
+        edgeViewManager = AccessibilityEdgeViewManager(
+            this,
+            gestureDetector,
+            { onEdgeViewAttachFailed() },
+            { position, pressed -> feedbackOverlayManager.onPressed(position, pressed) },
+            { position, deltaX, deltaY ->
+                feedbackOverlayManager.onEdgeDrag(position, deltaX, deltaY)
+            },
+        )
 
         // 初始化 Shizuku
         ShizukuManager.init(this)
@@ -269,10 +281,39 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
                     updateBackTapPauseState()
                 }
 
-                requestGestureSync()
+                // 只有影响触发区几何或总开关的变化才重建边缘窗口。
+                // 外观类设置（反馈宽度/颜色/透明度、小白条）只同步悬浮层，
+                // 避免调一次滑杆就把全部边缘窗口拆掉重建
+                if (requiresEdgeRebuild(oldSettings, newSettings)) {
+                    requestGestureSync()
+                } else {
+                    serviceScope.launch {
+                        withContext(Dispatchers.Main) {
+                            if (::feedbackOverlayManager.isInitialized) {
+                                feedbackOverlayManager.sync(newSettings)
+                            }
+                        }
+                    }
+                }
             }
             .launchIn(serviceScope)
     }
+
+    // 触发区窗口的几何与显隐相关字段，任一变化都需要重建边缘视图
+    private fun requiresEdgeRebuild(old: GestureSettingsState, new: GestureSettingsState): Boolean =
+        old.gestureEnabled != new.gestureEnabled ||
+            old.hideOverlay != new.hideOverlay ||
+            old.leftEdgeWidth != new.leftEdgeWidth ||
+            old.leftEdgeHeightPercent != new.leftEdgeHeightPercent ||
+            old.leftEdgePositionPercent != new.leftEdgePositionPercent ||
+            old.leftSegmentCount != new.leftSegmentCount ||
+            old.rightEdgeWidth != new.rightEdgeWidth ||
+            old.rightEdgeHeightPercent != new.rightEdgeHeightPercent ||
+            old.rightEdgePositionPercent != new.rightEdgePositionPercent ||
+            old.rightSegmentCount != new.rightSegmentCount ||
+            old.bottomEdgeHeight != new.bottomEdgeHeight ||
+            old.bottomEdgeWidthPercent != new.bottomEdgeWidthPercent ||
+            old.bottomSegmentCount != new.bottomSegmentCount
 
 
     private fun updateBackTapDetector(old: GestureSettingsState, new: GestureSettingsState) {
@@ -581,13 +622,14 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
         super.onConfigurationChanged(newConfig)
         // 延迟更新布局，等待系统完成配置切换
         Handler(Looper.getMainLooper()).postDelayed({
-            if (settings.gestureEnabled && edgeViewManager.isViewAttached()) {
-                serviceScope.launch {
-                    edgeViewMutex.withLock {
-                        withContext(Dispatchers.Main) {
-                            if (settings.gestureEnabled && edgeViewManager.isViewAttached()) {
-                                edgeViewManager.updateEdgeViewsLayout(settings)
-                            }
+            serviceScope.launch {
+                edgeViewMutex.withLock {
+                    withContext(Dispatchers.Main) {
+                        if (settings.gestureEnabled && edgeViewManager.isViewAttached()) {
+                            edgeViewManager.updateEdgeViewsLayout(settings)
+                        }
+                        if (::feedbackOverlayManager.isInitialized) {
+                            feedbackOverlayManager.sync(settings)
                         }
                     }
                 }
@@ -612,6 +654,9 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
         if (::edgeViewManager.isInitialized) {
             edgeViewManager.removeEdgeViews()
         }
+        if (::feedbackOverlayManager.isInitialized) {
+            feedbackOverlayManager.release()
+        }
         actionExecutor.cleanup()
         serviceScope.cancel()
         return super.onUnbind(intent)
@@ -623,6 +668,10 @@ class EdgeGestureAccessibilityService : AccessibilityService(), AccessibilityGes
     }
 
     override fun onGestureAction(action: GestureAction, launchAppTarget: String?, useFreeform: Boolean, remindMinutes: Int?) {
+        // 动作可能切走界面导致触摸序列中断，延迟兜底复位，不打断正在播的淡出
+        if (::feedbackOverlayManager.isInitialized) {
+            feedbackOverlayManager.scheduleDismiss()
+        }
         actionExecutor.performAction(action, settings, launchAppTarget, useFreeform, remindMinutes)
     }
 

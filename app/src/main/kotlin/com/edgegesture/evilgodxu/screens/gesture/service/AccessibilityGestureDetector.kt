@@ -44,7 +44,11 @@ class AccessibilityGestureDetector(
         view: View,
         position: EdgePosition,
         segmentIndex: Int,
-        settingsProvider: () -> GestureSettingsState
+        settingsProvider: () -> GestureSettingsState,
+        // 仅用于边缘的按下/松开视觉反馈，不参与手势判定
+        onPressChange: (Boolean) -> Unit,
+        // 位移只用于提示条的跟随动画，同样不参与判定
+        onDrag: (Float, Float) -> Unit,
     ) {
         var startX = 0f
         var startY = 0f
@@ -88,6 +92,9 @@ class AccessibilityGestureDetector(
 
                     val runnable = Runnable {
                         isLongPressTriggered = true
+                        // 长按一旦成立就结束按下态：长按+滑动可能直接切走界面，
+                        // 视图收不到后续 UP/CANCEL，反馈层会一直亮着
+                        onPressChange(false)
                         val settings = settingsProvider()
                         if (settings.vibrationEnabled) {
                             view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
@@ -116,11 +123,13 @@ class AccessibilityGestureDetector(
                     }
                     longPressRunnable = runnable
                     handler.postDelayed(runnable, longPressThreshold)
+                    onPressChange(true)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val deltaX = event.rawX - startX
                     val deltaY = event.rawY - startY
+                    onDrag(deltaX, deltaY)
 
                     if (!isLongPressTriggered) {
                         if (isSwipeStarted) {
@@ -134,6 +143,7 @@ class AccessibilityGestureDetector(
                     isSwipeStarted
                 }
                 MotionEvent.ACTION_UP -> {
+                    onPressChange(false)
                     val deltaX = event.rawX - startX
                     val deltaY = event.rawY - startY
                     val absDeltaX = abs(deltaX)
@@ -198,6 +208,7 @@ class AccessibilityGestureDetector(
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    onPressChange(false)
                     longPressRunnable?.let { handler.removeCallbacks(it) }
                     pendingDirection = null
                     false

@@ -74,6 +74,22 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
         bottomEdgeHeight = this[GestureSettingsKeys.BOTTOM_EDGE_HEIGHT] ?: 20,
         bottomEdgeWidthPercent = this[GestureSettingsKeys.BOTTOM_EDGE_WIDTH_PERCENT] ?: 80,
         bottomSegmentCount = this[GestureSettingsKeys.BOTTOM_SEGMENT_COUNT] ?: 1,
+        // 边缘外观：触发反馈与底部小白条
+        edgeAppearance = EdgeAppearance(
+            feedbackEnabled = this[GestureSettingsKeys.TRIGGER_FEEDBACK_ENABLED] ?: true,
+            feedbackWidth = this[GestureSettingsKeys.TRIGGER_FEEDBACK_WIDTH]
+                ?: EdgeAppearance.DEFAULT_FEEDBACK_WIDTH,
+            feedbackColor = this[GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR]
+                ?: EdgeAppearance.DEFAULT_FEEDBACK_COLOR,
+            feedbackTransparency = this[GestureSettingsKeys.TRIGGER_FEEDBACK_TRANSPARENCY]
+                ?: EdgeAppearance.DEFAULT_FEEDBACK_TRANSPARENCY,
+            barVisible = this[GestureSettingsKeys.BAR_VISIBLE] ?: false,
+            barWidth = this[GestureSettingsKeys.BAR_WIDTH] ?: EdgeAppearance.DEFAULT_BAR_WIDTH,
+            barHeight = this[GestureSettingsKeys.BAR_HEIGHT] ?: EdgeAppearance.DEFAULT_BAR_HEIGHT,
+            barBottomMargin = this[GestureSettingsKeys.BAR_BOTTOM_MARGIN]
+                ?: EdgeAppearance.DEFAULT_BAR_MARGIN,
+            barColor = this[GestureSettingsKeys.BAR_COLOR] ?: EdgeAppearance.DEFAULT_BAR_COLOR,
+        ),
         // 手势配置（第1段）
         leftEdge = LeftEdgeConfig(
             swipeRight = readAction(GestureSettingsKeys.LEFT_SWIPE_RIGHT, GestureAction.BACK),
@@ -278,6 +294,75 @@ suspend fun Context.saveBottomSegmentCount(count: Int) = withContext(Dispatchers
         prefs[GestureSettingsKeys.BOTTOM_SEGMENT_COUNT] = count.coerceIn(1, 3)
     }
 }
+
+// 触发反馈：按下边缘时叠加的柔光带，只影响反馈层，不动静止态的触发区渲染
+suspend fun Context.saveFeedbackEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.TRIGGER_FEEDBACK_ENABLED] = enabled
+    }
+}
+
+suspend fun Context.saveFeedbackWidth(widthDp: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.TRIGGER_FEEDBACK_WIDTH] =
+            widthDp.coerceIn(
+                EdgeAppearance.FEEDBACK_WIDTH_RANGE_MIN,
+                EdgeAppearance.FEEDBACK_WIDTH_RANGE_MAX,
+            )
+    }
+}
+
+suspend fun Context.saveFeedbackColor(color: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.TRIGGER_FEEDBACK_COLOR] = opaqueRgb(color)
+    }
+}
+
+suspend fun Context.saveFeedbackTransparency(transparency: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.TRIGGER_FEEDBACK_TRANSPARENCY] =
+            transparency.coerceIn(
+                EdgeAppearance.TRANSPARENCY_RANGE_MIN,
+                EdgeAppearance.TRANSPARENCY_RANGE_MAX,
+            )
+    }
+}
+
+suspend fun Context.saveBarVisible(visible: Boolean) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.BAR_VISIBLE] = visible
+    }
+}
+
+suspend fun Context.saveBarWidth(widthDp: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.BAR_WIDTH] =
+            widthDp.coerceIn(EdgeAppearance.BAR_WIDTH_RANGE_MIN, EdgeAppearance.BAR_WIDTH_RANGE_MAX)
+    }
+}
+
+suspend fun Context.saveBarHeight(heightDp: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.BAR_HEIGHT] =
+            heightDp.coerceIn(EdgeAppearance.BAR_HEIGHT_RANGE_MIN, EdgeAppearance.BAR_HEIGHT_RANGE_MAX)
+    }
+}
+
+suspend fun Context.saveBarBottomMargin(marginDp: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.BAR_BOTTOM_MARGIN] =
+            marginDp.coerceIn(EdgeAppearance.BAR_MARGIN_RANGE_MIN, EdgeAppearance.BAR_MARGIN_RANGE_MAX)
+    }
+}
+
+suspend fun Context.saveBarColor(color: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.BAR_COLOR] = opaqueRgb(color)
+    }
+}
+
+// 颜色统一只保留 RGB，透明度由独立设置项合成
+private fun opaqueRgb(color: Int): Int = (color and 0x00FFFFFF) or 0xFF000000.toInt()
 
 // 保存单个手势动作
 suspend fun Context.saveEdgeGesture(key: Preferences.Key<String>, action: GestureAction) = withContext(Dispatchers.IO) {

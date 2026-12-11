@@ -14,7 +14,11 @@ import com.edgegesture.evilgodxu.log.CrashLogManager
 class AccessibilityEdgeViewManager(
     private val context: Context,
     private val gestureDetector: AccessibilityGestureDetector,
-    private val onAttachFailed: ((WindowManager.BadTokenException) -> Unit)? = null
+    private val onAttachFailed: ((WindowManager.BadTokenException) -> Unit)? = null,
+    // 只透出按下与松开，用于叠加触发反馈层，不参与本类的绘制与判定
+    private val onEdgePressed: ((EdgePosition, Boolean) -> Unit)? = null,
+    // 只透出滑动位移，用于底部提示条的跟随动画
+    private val onEdgeDrag: ((EdgePosition, Float, Float) -> Unit)? = null,
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
@@ -157,10 +161,17 @@ class AccessibilityEdgeViewManager(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun createEdgeView(position: EdgePosition, segmentIndex: Int, settingsProvider: () -> GestureSettingsState): View {
-        return View(context).apply {
-            setBackgroundColor("#40FF0000".toColorInt())
-            gestureDetector.setupGestureDetection(this, position, segmentIndex, settingsProvider)
-        }
+        val edgeView = View(context)
+        edgeView.setBackgroundColor("#40FF0000".toColorInt())
+        gestureDetector.setupGestureDetection(
+            edgeView,
+            position,
+            segmentIndex,
+            settingsProvider,
+            { pressed -> onEdgePressed?.invoke(position, pressed) },
+            { deltaX, deltaY -> onEdgeDrag?.invoke(position, deltaX, deltaY) },
+        )
+        return edgeView
     }
 
     fun showEdgeViews(settings: GestureSettingsState) {

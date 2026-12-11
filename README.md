@@ -32,6 +32,8 @@
 - **Custom trigger area** — edge width, height / position percent and segment count, with a live preview
 - **Double swipe** — in fullscreen or landscape mode two consecutive swipes are required to trigger
 - **Vibration** feedback on trigger
+- **Trigger feedback** — a soft radial glow fades in along the pressed edge and out on release, with adjustable width, colour and transparency
+- **Bottom home bar** — an optional pill that mirrors the system gesture bar, with its own width, height, bottom margin and colour; it leans toward the drag as you swipe along the bottom edge and springs back on release
 - **Overlay controls** — hide the trigger area, hide the app from Recents, and disable the trigger area while the keyboard is open
 - **Statistics** — gesture-trigger and launch-block counts over 1 / 7 / 30-day periods
 
@@ -86,7 +88,7 @@ Built on the accessibility service, optionally assisted by **Shizuku**.
 
 - **Theme** — light, dark or follow system, switched with a circular-reveal transition
 - **Language** — 简体中文, English or follow system; hot-switched in-app without recreating the activity, and applied at cold start through the persisted locale
-- **Gesture config** — import / export a JSON file covering edge gestures, back double-tap, trigger-area options and launch-block rules
+- **Gesture config** — import / export a JSON file covering edge gestures, back double-tap, trigger-area options, edge appearance and launch-block rules
 - **Donate**, **about** (author / version / project link) and a **`[log]`** entry that shares the current day's crash log
 
 ### Permissions
@@ -112,17 +114,17 @@ Uncaught exceptions and handled exceptions are written to daily log files under 
 
 | Layer | Technology |
 | --- | --- |
-| Language | Kotlin 2.4.21 |
-| UI | Jetpack Compose (BOM 2026.09.00) + Material 3 |
+| Language | Kotlin 2.5.0 |
+| UI | Jetpack Compose (BOM 2026.12.00) + Material 3 |
 | Adaptive layout | androidx.window 1.5.1 + material3-adaptive 1.3.0 |
 | DI | Manual `AppContainer` with constructor injection |
-| Navigation | Navigation 3 — `navigation3-runtime` / `navigation3-ui` 1.2.1 (type-safe `NavKey`) |
+| Navigation | Navigation 3 — `navigation3-runtime` / `navigation3-ui` 1.2.2 (type-safe `NavKey`) |
 | State | DataStore Preferences 1.3.0 + StateFlow |
 | Permissions | Shizuku 13.1.5 + custom `UserService` (AIDL) |
 | Network | OkHttp 5.5.1 |
 | Serialization | kotlinx.serialization 1.13.0 |
 | Hidden API bypass | hidden-api-bypass 6.2 (freeform windowing mode) |
-| Build | AGP 9.5.1, Gradle 9.9.1, refreshVersions, JDK 21 |
+| Build | AGP 9.5.3, Gradle 9.9.4, refreshVersions, JDK 21 |
 
 ## Project Structure
 
@@ -181,8 +183,8 @@ State flows down and events flow up: `DataStore ⇄ Repository ⇄ ViewModel ⇄
 - **Manual DI** — `App` builds a single `AppContainer` in `onCreate` that lazily provides the settings, update-check, app and gesture-stats repositories, the config transfer, the localization manager and the app version. Activities receive them through `viewModelFactory` + `initializer`; screens and the accessibility service use the `Context.appContainer` accessor. No Hilt, Koin or Dagger.
 - **App-level state** — theme, language and version are aggregated into `AppUiState` by the activity-scoped `MainViewModel` and handed down through `LocalMainViewModel`, so no screen touches the data source directly.
 - **Screen state** — each `{Screen}ViewModel` owns a `MutableStateFlow<{Screen}UiState>` and exposes it as an immutable `StateFlow`, scoped to the Navigation 3 entry through `rememberViewModelStoreNavEntryDecorator()`.
-- **Screens** are organised as a skeleton (`{Screen}.kt` — ViewModel wiring, size classes, effects) plus layout assemblers in `assembly/` and business-grouped components in `component/`. Shared pieces (`AppTopBar`, `SectionCard`, `SwitchRow`, `SliderTrack`) live in `ui/component/`.
-- **Gesture runtime** sits in `screens/gesture/service/`: `EdgeGestureAccessibilityService` detects edge swipes, edge taps and background taps and dispatches actions through `AccessibilityActionExecutor`. Each overlay (edge trigger area, expand panel) is a system window hosted by its own manager, mostly as a `ComposeView`, coordinated from the accessibility service. `ImeTouchGate` disables the trigger area while the IME is visible.
+- **Screens** are organised as a skeleton (`{Screen}.kt` — ViewModel wiring, size classes, effects) plus layout assemblers in `assembly/` and business-grouped components in `component/`. Shared pieces (`AppTopBar`, `SectionCard`, `SwitchRow`, `SliderTrack`, `ColorPickerDialog`) live in `ui/component/`.
+- **Gesture runtime** sits in `screens/gesture/service/`: `EdgeGestureAccessibilityService` detects edge swipes, edge taps and background taps and dispatches actions through `AccessibilityActionExecutor`. Each overlay (edge trigger area, expand panel) is a system window hosted by its own manager, mostly as a `ComposeView`, coordinated from the accessibility service. `EdgeFeedbackOverlayManager` owns the trigger-feedback glow and the bottom home bar as `TYPE_APPLICATION_OVERLAY` windows, falling back to the accessibility overlay layer when the draw-over-apps permission is missing. `ImeTouchGate` disables the trigger area while the IME is visible.
 
 Settings persist in DataStore (`settings`, `gesture_settings`, `launch_block`), with statistics stored as daily counters and derived into a `Flow`. Optional system-level operations — stopping an app process, freeform windowing — go through Shizuku's `CommandUserService` or the hidden-API bypass, and simply stay inactive when Shizuku is unavailable.
 

@@ -34,6 +34,19 @@ object GestureSettingsKeys {
     val BOTTOM_EDGE_WIDTH_PERCENT = intPreferencesKey("bottom_edge_width_percent")
     val BOTTOM_SEGMENT_COUNT = intPreferencesKey("bottom_segment_count")
 
+    // 触发反馈：按下边缘时叠加的柔光带
+    val TRIGGER_FEEDBACK_ENABLED = booleanPreferencesKey("trigger_feedback_enabled")
+    val TRIGGER_FEEDBACK_WIDTH = intPreferencesKey("trigger_feedback_width")
+    val TRIGGER_FEEDBACK_COLOR = intPreferencesKey("trigger_feedback_color")
+    val TRIGGER_FEEDBACK_TRANSPARENCY = intPreferencesKey("trigger_feedback_transparency")
+
+    // 底部小白条
+    val BAR_VISIBLE = booleanPreferencesKey("bar_visible")
+    val BAR_WIDTH = intPreferencesKey("bar_width")
+    val BAR_HEIGHT = intPreferencesKey("bar_height")
+    val BAR_BOTTOM_MARGIN = intPreferencesKey("bar_bottom_margin")
+    val BAR_COLOR = intPreferencesKey("bar_color")
+
     // 手势操作设置（第1段）
     val LEFT_SWIPE_RIGHT = stringPreferencesKey("left_swipe_right")
     val LEFT_SWIPE_RIGHT_LONG = stringPreferencesKey("left_swipe_right_long")

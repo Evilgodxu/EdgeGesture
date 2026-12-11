@@ -16,9 +16,11 @@ import androidx.window.core.layout.WindowSizeClass
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.GestureStats
 import com.edgegesture.evilgodxu.data.gesture.StatsPeriod
+import com.edgegesture.evilgodxu.screens.gesture.EdgeAppearanceEvent
 import com.edgegesture.evilgodxu.screens.gesture.GestureSettingsUiState
 import com.edgegesture.evilgodxu.screens.gesture.component.preview.GesturePreview
 import com.edgegesture.evilgodxu.screens.gesture.component.config.AdvancedGestureSection
+import com.edgegesture.evilgodxu.screens.gesture.component.config.EdgeAppearanceSection
 import com.edgegesture.evilgodxu.screens.gesture.component.config.GestureSummarySection
 import com.edgegesture.evilgodxu.screens.gesture.component.config.TriggerAreaSection
 import com.edgegesture.evilgodxu.screens.gesture.component.config.buildBackTapDescription
@@ -55,6 +57,7 @@ fun GestureSettingsAssembly(
     onAvoidKeyboardOverlapChange: (Boolean) -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
     onDoubleSwipeEnabledChange: (Boolean) -> Unit,
+    onEdgeAppearanceEvent: (EdgeAppearanceEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 判断是否使用双列布局：横屏或大屏幕设备
@@ -130,6 +133,7 @@ fun GestureSettingsAssembly(
                         onAvoidKeyboardOverlapChange = onAvoidKeyboardOverlapChange,
                         onVibrationEnabledChange = onVibrationEnabledChange,
                         onDoubleSwipeEnabledChange = onDoubleSwipeEnabledChange,
+                        onEdgeAppearanceEvent = onEdgeAppearanceEvent,
                     )
                 }
             }
@@ -199,6 +203,14 @@ fun GestureSettingsAssembly(
             }
 
             AnimatedVisibility(visible = settings.gestureEnabled) {
+                EdgeAppearanceSection(
+                    appearance = settings.edgeAppearance,
+                    onEvent = onEdgeAppearanceEvent,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+
+            AnimatedVisibility(visible = settings.gestureEnabled) {
                 MoreGridSection(
                     onExpandPanel = onNavigateToExpandPanel,
                     onBlacklist = onNavigateToBlacklist,
@@ -259,6 +271,7 @@ private fun GestureConfigSections(
     onAvoidKeyboardOverlapChange: (Boolean) -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
     onDoubleSwipeEnabledChange: (Boolean) -> Unit,
+    onEdgeAppearanceEvent: (EdgeAppearanceEvent) -> Unit,
 ) {
     GestureSummarySection(
         onLeftClick = onNavigateToLeftEdge,
@@ -281,6 +294,10 @@ private fun GestureConfigSections(
         onAvoidKeyboardOverlapChange = onAvoidKeyboardOverlapChange,
         onVibrationEnabledChange = onVibrationEnabledChange,
         onDoubleSwipeEnabledChange = onDoubleSwipeEnabledChange,
+    )
+    EdgeAppearanceSection(
+        appearance = settings.edgeAppearance,
+        onEvent = onEdgeAppearanceEvent,
     )
     MoreGridSection(
         onExpandPanel = onNavigateToExpandPanel,

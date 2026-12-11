@@ -123,6 +123,20 @@ class GestureConfigTransfer(
             "double_swipe_enabled",
         )
 
+        // 触发反馈与底部小白条：全部纳入导出范围，
+        // 否则导入配置后外观回落到默认值且无提示
+        val EDGE_APPEARANCE_KEYS = setOf(
+            "trigger_feedback_enabled",
+            "trigger_feedback_width",
+            "trigger_feedback_color",
+            "trigger_feedback_transparency",
+            "bar_visible",
+            "bar_width",
+            "bar_height",
+            "bar_bottom_margin",
+            "bar_color",
+        )
+
         // 匹配 gestureDataStore 中属于导出范围的键名：
         // - 边缘手势：left/right/bottom 开头，可带段号，后接 _swipe_ 或 _tap/_double_tap/_long_press
         // - 背面双击：back_tap_ 开头
@@ -132,6 +146,8 @@ class GestureConfigTransfer(
         )
 
         fun isGestureExportKey(name: String): Boolean =
-            name in TRIGGER_AREA_SWITCH_KEYS || GESTURE_EXPORT_PATTERN.containsMatchIn(name)
+            name in TRIGGER_AREA_SWITCH_KEYS ||
+                name in EDGE_APPEARANCE_KEYS ||
+                GESTURE_EXPORT_PATTERN.containsMatchIn(name)
     }
 }

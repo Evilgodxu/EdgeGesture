@@ -164,6 +164,7 @@ fun GestureSettingsScreen(
             onAvoidKeyboardOverlapChange = viewModel::setAvoidKeyboardOverlap,
             onVibrationEnabledChange = viewModel::setVibrationEnabled,
             onDoubleSwipeEnabledChange = viewModel::setDoubleSwipeEnabled,
+            onEdgeAppearanceEvent = viewModel::onEdgeAppearanceEvent,
             modifier = Modifier
                 .fillMaxSize()
                 .consumeWindowInsets(innerPadding)

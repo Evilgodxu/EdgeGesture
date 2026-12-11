@@ -306,4 +306,25 @@
     <string name="update_dialog_open_browser">Open in browser</string>
     <string name="update_toast_up_to_date">You are up to date</string>
     <string name="update_toast_error">Update check failed, please try again later</string>
+
+    <string name="unit_dp">dp</string>
+    <string name="unit_percent">%</string>
+
+    <string name="trigger_feedback_section">Press feedback</string>
+    <string name="trigger_feedback_enabled_title">Show feedback while pressed</string>
+    <string name="trigger_feedback_enabled_desc">Adds a soft glow at the edge while a finger is down, fading out on release</string>
+    <string name="trigger_feedback_width_title">Feedback width</string>
+    <string name="trigger_feedback_color_title">Feedback color</string>
+    <string name="trigger_feedback_opacity_title">Feedback opacity</string>
+
+    <string name="bar_section">Bottom bar</string>
+    <string name="bar_visible_title">Show bottom bar</string>
+    <string name="bar_visible_desc">Matches the system gesture bar; visual hint only</string>
+    <string name="bar_width_title">Width</string>
+    <string name="bar_height_title">Height</string>
+    <string name="bar_margin_title">Bottom margin</string>
+    <string name="bar_color_title">Color</string>
+
+    <string name="color_picker_title">Choose color</string>
+    <string name="color_picker_confirm">Confirm color</string>
 </resources>
