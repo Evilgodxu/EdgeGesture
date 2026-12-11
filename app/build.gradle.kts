@@ -27,8 +27,8 @@ android {
         applicationId = "com.edgegesture.evilgodxu"
         minSdk = 34
         targetSdk = 37
-        versionCode = 27
-        versionName = "5.3.4"
+        versionCode = 28
+        versionName = "5.4.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
