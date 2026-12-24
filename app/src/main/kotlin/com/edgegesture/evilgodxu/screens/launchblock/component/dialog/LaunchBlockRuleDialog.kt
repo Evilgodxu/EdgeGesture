@@ -4,14 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -23,15 +16,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edgegesture.evilgodxu.R
 import com.edgegesture.evilgodxu.data.launchblock.LaunchBlockRule
 import com.edgegesture.evilgodxu.data.shizuku.ShizukuManager
 import com.edgegesture.evilgodxu.ui.theme.AppSwitch
+import com.edgegesture.evilgodxu.ui.component.AppDialog
+import com.edgegesture.evilgodxu.ui.component.AppDialogButton
 
 // 拦截规则编辑弹窗：文本字段、启用状态、终止开关与拦截时机，提交时组装为规则
 @Composable
@@ -52,24 +45,41 @@ fun LaunchBlockRuleDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                if (isEditing) {
-                    stringResource(R.string.launch_block_edit_title)
-                } else {
-                    stringResource(R.string.launch_block_add_title)
-                },
+    val submitRule: () -> Unit = {
+        if (form.targetApp.isBlank()) {
+            form.showTargetError = true
+        } else {
+            onConfirm(form.toRule(rule))
+        }
+    }
+
+    AppDialog(
+        onDismiss = onDismiss,
+        title = stringResource(
+            if (isEditing) R.string.launch_block_edit_title else R.string.launch_block_add_title
+        ),
+        buttons = {
+            if (rule?.id != null && onDelete != null) {
+                AppDialogButton(
+                    label = stringResource(R.string.dialog_delete),
+                    danger = true,
+                    onClick = { onDelete(rule.id) },
+                )
+            }
+            AppDialogButton(
+                label = stringResource(R.string.dialog_cancel),
+                onClick = onDismiss,
+            )
+            AppDialogButton(
+                label = stringResource(R.string.dialog_confirm),
+                primary = true,
+                onClick = submitRule,
             )
         },
-        text = {
+    ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedTextField(
                     value = form.launcherApp,
@@ -124,24 +134,8 @@ fun LaunchBlockRuleDialog(
                     blockDelay = form.blockDelay,
                     onDelaySelected = { form.blockDelay = it },
                 )
-
-                DialogActions(
-                    ruleId = rule?.id,
-                    onDelete = onDelete,
-                    onDismiss = onDismiss,
-                    onConfirm = {
-                        if (form.targetApp.isBlank()) {
-                            form.showTargetError = true
-                            return@DialogActions
-                        }
-                        onConfirm(form.toRule(rule))
-                    },
-                )
             }
-        },
-        confirmButton = {},
-        dismissButton = {},
-    )
+    }
 }
 
 // 规则启用开关
@@ -218,56 +212,3 @@ private fun DelayChips(
     }
 }
 
-// 底部操作：删除（编辑态）/ 取消 / 确认
-@Composable
-private fun DialogActions(
-    ruleId: String?,
-    onDelete: ((String) -> Unit)?,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (ruleId != null && onDelete != null) {
-            Button(
-                onClick = { onDelete(ruleId) },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = Color.White,
-                ),
-            ) {
-                Text(stringResource(R.string.dialog_delete), fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        Button(
-            onClick = onDismiss,
-            modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            Text(stringResource(R.string.dialog_cancel), fontWeight = FontWeight.SemiBold)
-        }
-
-        Button(
-            onClick = onConfirm,
-            modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            Text(stringResource(R.string.dialog_confirm), fontWeight = FontWeight.SemiBold)
-        }
-    }
-}

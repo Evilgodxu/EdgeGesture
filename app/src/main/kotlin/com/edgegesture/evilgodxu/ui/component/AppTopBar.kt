@@ -12,7 +12,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import com.edgegesture.evilgodxu.R
 
 // 全局顶栏：标题 + 可选返回键，统一各页面的标题样式与配色
@@ -26,7 +25,7 @@ fun AppTopBar(
     TopAppBar(
         modifier = modifier,
         title = {
-            Text(text = title, fontWeight = FontWeight.SemiBold)
+            Text(text = title)
         },
         navigationIcon = {
             if (onBack != null) {
@@ -38,8 +37,10 @@ fun AppTopBar(
                 }
             }
         },
+        // 与页面主背景同色，标题区融入内容区
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.background,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
         ),
     )

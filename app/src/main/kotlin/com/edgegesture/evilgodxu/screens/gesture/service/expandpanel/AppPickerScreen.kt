@@ -65,6 +65,7 @@ fun AppPickerScreen(
     onAppSelected: (String) -> Unit,
     onLaunchApp: (String) -> Unit,
     onCancel: () -> Unit,
+    showHeader: Boolean = true,
     appRepository: AppRepository = LocalContext.current.appContainer.appRepository
 ) {
     val context = LocalContext.current
@@ -98,19 +99,21 @@ fun AppPickerScreen(
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.expand_panel_app_picker_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            TextButton(onClick = onCancel) {
-                Text(stringResource(R.string.expand_panel_cancel), color = MaterialTheme.colorScheme.primary)
+        if (showHeader) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.expand_panel_app_picker_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                TextButton(onClick = onCancel) {
+                    Text(stringResource(R.string.expand_panel_cancel), color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
 

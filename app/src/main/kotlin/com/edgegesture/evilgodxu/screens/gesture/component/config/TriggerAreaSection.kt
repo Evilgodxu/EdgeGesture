@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.edgegesture.evilgodxu.ui.theme.AppShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +52,7 @@ fun TriggerAreaSection(
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(0.95f),
-                shape = RoundedCornerShape(20.dp),
+                shape = AppShape.Container,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(

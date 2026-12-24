@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.edgegesture.evilgodxu.screens.backtap.BackTapScreen
 import com.edgegesture.evilgodxu.screens.blacklist.AppBlacklistScreen
+import com.edgegesture.evilgodxu.screens.edgeappearance.EdgeAppearanceScreen
 import com.edgegesture.evilgodxu.screens.expandpanel.ExpandPanelScreen
 import com.edgegesture.evilgodxu.screens.gesture.EdgeGestureConfigScreen
 import com.edgegesture.evilgodxu.screens.gesture.EdgeType
@@ -43,6 +44,7 @@ fun NavGraph(
                     onNavigateToBlacklist = { backStack.add(BlacklistRoute) },
                     onNavigateToLaunchBlock = { backStack.add(LaunchBlockRoute) },
                     onNavigateToBackTap = { backStack.add(BackTapRoute) },
+                    onNavigateToEdgeAppearance = { backStack.add(EdgeAppearanceRoute) },
                     onNavigateToLeftEdge = { backStack.add(LeftEdgeConfigRoute) },
                     onNavigateToRightEdge = { backStack.add(RightEdgeConfigRoute) },
                     onNavigateToBottomEdge = { backStack.add(BottomEdgeConfigRoute) },
@@ -64,6 +66,10 @@ fun NavGraph(
 
             entry<BackTapRoute> {
                 BackTapScreen(onNavigateBack = goBack)
+            }
+
+            entry<EdgeAppearanceRoute> {
+                EdgeAppearanceScreen(onNavigateBack = goBack)
             }
 
             entry<LeftEdgeConfigRoute> {

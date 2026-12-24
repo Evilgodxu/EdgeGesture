@@ -38,6 +38,7 @@ fun GestureSettingsScreen(
     onNavigateToBlacklist: () -> Unit = {},
     onNavigateToLaunchBlock: () -> Unit = {},
     onNavigateToBackTap: () -> Unit = {},
+    onNavigateToEdgeAppearance: () -> Unit = {},
     onNavigateToLeftEdge: () -> Unit = {},
     onNavigateToRightEdge: () -> Unit = {},
     onNavigateToBottomEdge: () -> Unit = {},
@@ -155,6 +156,7 @@ fun GestureSettingsScreen(
             onNavigateToBlacklist = onNavigateToBlacklist,
             onNavigateToLaunchBlock = onNavigateToLaunchBlock,
             onNavigateToBackTap = onNavigateToBackTap,
+            onNavigateToEdgeAppearance = onNavigateToEdgeAppearance,
             onNavigateToLeftEdge = onNavigateToLeftEdge,
             onNavigateToRightEdge = onNavigateToRightEdge,
             onNavigateToBottomEdge = onNavigateToBottomEdge,
@@ -164,7 +166,6 @@ fun GestureSettingsScreen(
             onAvoidKeyboardOverlapChange = viewModel::setAvoidKeyboardOverlap,
             onVibrationEnabledChange = viewModel::setVibrationEnabled,
             onDoubleSwipeEnabledChange = viewModel::setDoubleSwipeEnabled,
-            onEdgeAppearanceEvent = viewModel::onEdgeAppearanceEvent,
             modifier = Modifier
                 .fillMaxSize()
                 .consumeWindowInsets(innerPadding)

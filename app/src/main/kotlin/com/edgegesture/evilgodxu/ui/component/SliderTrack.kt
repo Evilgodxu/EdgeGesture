@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -26,11 +28,16 @@ fun SliderTrack(
     onFractionChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-    val surface = MaterialTheme.colorScheme.surface
-    val trackHeight = 6.dp
-    val thumbRadius = 9.dp
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveColor = MaterialTheme.colorScheme.surfaceVariant
+    val thumbColor = MaterialTheme.colorScheme.primary
+    val trackHeight = 4.dp
+    val thumbSize = 16.dp
+    val thumbCorner = 4.dp
+    // pointerInput(Unit) 不会随重组重启，经 rememberUpdatedState 始终调用最新回调，
+    // 避免回调捕获到 remember(key) 重建前的旧状态委托而拖不动滑块
+    val currentOnFractionChange by rememberUpdatedState(onFractionChange)
+    val currentOnFractionChangeFinished by rememberUpdatedState(onFractionChangeFinished)
 
     Box(
         modifier = modifier
@@ -38,17 +45,17 @@ fun SliderTrack(
             .height(32.dp)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
-                    onFractionChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
-                    onFractionChangeFinished()
+                    currentOnFractionChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
+                    currentOnFractionChangeFinished()
                 }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragEnd = onFractionChangeFinished,
-                    onDragCancel = onFractionChangeFinished,
+                    onDragEnd = { currentOnFractionChangeFinished() },
+                    onDragCancel = { currentOnFractionChangeFinished() },
                 ) { change, _ ->
                     change.consume()
-                    onFractionChange((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                    currentOnFractionChange((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
                 }
             },
         contentAlignment = Alignment.CenterStart,
@@ -58,27 +65,28 @@ fun SliderTrack(
             val h = size.height
             val trackY = h / 2f
             val trackH = trackHeight.toPx()
-            val thumbR = thumbRadius.toPx()
+            val thumbPx = thumbSize.toPx()
             val thumbX = w * fraction.coerceIn(0f, 1f)
+            val thumbLeft = (thumbX - thumbPx / 2f).coerceIn(0f, (w - thumbPx).coerceAtLeast(0f))
 
             drawRoundRect(
-                color = surfaceVariant,
+                color = inactiveColor,
                 topLeft = Offset(0f, trackY - trackH / 2f),
                 size = Size(w, trackH),
                 cornerRadius = CornerRadius(trackH / 2f),
             )
             drawRoundRect(
-                color = primary,
+                color = activeColor,
                 topLeft = Offset(0f, trackY - trackH / 2f),
                 size = Size(thumbX, trackH),
                 cornerRadius = CornerRadius(trackH / 2f),
             )
-            drawCircle(
-                color = surface,
-                radius = thumbR + 1.5.dp.toPx(),
-                center = Offset(thumbX, trackY),
+            drawRoundRect(
+                color = thumbColor,
+                topLeft = Offset(thumbLeft, trackY - thumbPx / 2f),
+                size = Size(thumbPx, thumbPx),
+                cornerRadius = CornerRadius(thumbCorner.toPx()),
             )
-            drawCircle(color = primary, radius = thumbR, center = Offset(thumbX, trackY))
         }
     }
 }

@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.edgegesture.evilgodxu.ui.theme.AppShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
@@ -146,7 +146,7 @@ private fun SummaryCard(
                 .fillMaxWidth(0.95f)
                 .padding(vertical = 4.dp)
                 .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-            shape = RoundedCornerShape(16.dp),
+            shape = AppShape.Container,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Row(

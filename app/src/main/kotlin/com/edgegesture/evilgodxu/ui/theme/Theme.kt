@@ -122,6 +122,9 @@ val LocalThemeTransitionController = androidx.compose.runtime.staticCompositionL
     error("ThemeTransitionController is not provided")
 }
 
+// 成功态配色（随主题切换）
+val LocalSuccessColor = androidx.compose.runtime.staticCompositionLocalOf { md_theme_light_success }
+
 @Composable
 fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -173,7 +176,10 @@ fun MyApplicationTheme(
         }
     }
 
-    CompositionLocalProvider(LocalThemeTransitionController provides transitionController) {
+    CompositionLocalProvider(
+        LocalThemeTransitionController provides transitionController,
+        LocalSuccessColor provides if (isDarkTheme) md_theme_dark_success else md_theme_light_success,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

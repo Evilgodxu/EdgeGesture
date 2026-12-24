@@ -79,6 +79,9 @@
     <string name="gesture_action_freeform_mode">小窗模式</string>
     <string name="gesture_action_expand_panel">扩展面板</string>
     <string name="gesture_action_launch_app">启动应用</string>
+    <string name="gesture_action_kill_app">结束应用</string>
+    <string name="kill_app_failed_toast">结束应用失败</string>
+    <string name="kill_app_no_foreground_toast">未识别到可结束的前台应用</string>
 
     <!-- 扫一扫 -->
     <string name="gesture_action_alipay_scan">支付宝扫一扫</string>
@@ -293,7 +296,8 @@
     <!-- 应用更新 (App Update) -->
     <string name="update_notification_title">边缘手势更新</string>
     <string name="update_notification_downloading">正在下载 %1$s</string>
-    <string name="update_dialog_title">发现新版本 %s</string>
+    <string name="update_dialog_title">发现新版本</string>
+    <string name="update_dialog_version">新版本 v%1$s</string>
     <string name="update_dialog_description_alt">是否下载并安装新版本？</string>
     <string name="update_dialog_downloading">正在下载…</string>
     <string name="update_dialog_download_failed">下载失败，请尝试使用浏览器下载</string>
@@ -307,6 +311,9 @@
     <string name="unit_dp">dp</string>
     <string name="unit_percent">%</string>
 
+    <string name="edge_appearance_page_title">触发反馈与小白条</string>
+    <string name="edge_appearance_entry_title">触发反馈与小白条</string>
+    <string name="edge_appearance_entry_subtitle">柔光反馈、分段间距与底部提示条外观</string>
     <string name="trigger_feedback_section">触发反馈</string>
     <string name="trigger_feedback_enabled_title">按下时显示反馈</string>
     <string name="trigger_feedback_enabled_desc">按住边缘时叠加一层柔光，松手淡出</string>

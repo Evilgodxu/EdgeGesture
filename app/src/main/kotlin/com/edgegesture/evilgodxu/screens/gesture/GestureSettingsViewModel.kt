@@ -12,21 +12,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.edgegesture.evilgodxu.data.gesture.BackTapMode
-import com.edgegesture.evilgodxu.data.gesture.EdgeAppearance
 import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.gestureSettingsFlow
-import com.edgegesture.evilgodxu.data.gesture.saveBarBottomMargin
-import com.edgegesture.evilgodxu.data.gesture.saveBarColor
-import com.edgegesture.evilgodxu.data.gesture.saveBarHeight
-import com.edgegesture.evilgodxu.data.gesture.saveBarVisible
-import com.edgegesture.evilgodxu.data.gesture.saveBarWidth
 import com.edgegesture.evilgodxu.data.gesture.saveDoubleSwipeEnabled
-import com.edgegesture.evilgodxu.data.gesture.saveFeedbackSegmentColor
-import com.edgegesture.evilgodxu.data.gesture.saveFeedbackEnabled
-import com.edgegesture.evilgodxu.data.gesture.saveFeedbackTransparency
-import com.edgegesture.evilgodxu.data.gesture.saveFeedbackWidth
-import com.edgegesture.evilgodxu.data.gesture.saveSegmentGap
 import com.edgegesture.evilgodxu.data.gesture.saveGestureEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveAvoidKeyboardOverlap
 import com.edgegesture.evilgodxu.data.gesture.saveBackTapAction
@@ -296,32 +285,6 @@ class GestureSettingsViewModel(
             context.saveDoubleSwipeEnabled(enabled)
         }
     }
-
-    // 触发反馈与小白条的设置：每条事件对应一次落库，颜色与透明度互不覆盖
-    fun onEdgeAppearanceEvent(event: EdgeAppearanceEvent) {
-        viewModelScope.launch {
-            when (event) {
-                is EdgeAppearanceEvent.SetFeedbackEnabled ->
-                    context.saveFeedbackEnabled(event.enabled)
-
-                is EdgeAppearanceEvent.SetFeedbackWidth -> context.saveFeedbackWidth(event.widthDp)
-                is EdgeAppearanceEvent.SetFeedbackSegmentColor ->
-                    context.saveFeedbackSegmentColor(event.segmentIndex, event.color)
-                is EdgeAppearanceEvent.SetFeedbackTransparency ->
-                    context.saveFeedbackTransparency(event.transparency)
-                is EdgeAppearanceEvent.SetSegmentGap -> context.saveSegmentGap(event.gapDp)
-
-                is EdgeAppearanceEvent.SetBarVisible -> context.saveBarVisible(event.visible)
-                is EdgeAppearanceEvent.SetBarWidth -> context.saveBarWidth(event.widthDp)
-                is EdgeAppearanceEvent.SetBarHeight -> context.saveBarHeight(event.heightDp)
-                is EdgeAppearanceEvent.SetBarBottomMargin ->
-                    context.saveBarBottomMargin(event.marginDp)
-
-                is EdgeAppearanceEvent.SetBarColor -> context.saveBarColor(event.color)
-            }
-        }
-    }
-
 }
 
 // 检查无障碍服务是否已启用

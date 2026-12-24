@@ -1,17 +1,13 @@
-package com.edgegesture.evilgodxu.screens.gesture.component.config
+package com.edgegesture.evilgodxu.screens.edgeappearance.component.config
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,40 +18,35 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.edgegesture.evilgodxu.R
 import com.edgegesture.evilgodxu.data.gesture.EdgeAppearance
-import com.edgegesture.evilgodxu.screens.gesture.EdgeAppearanceEvent
+import com.edgegesture.evilgodxu.screens.edgeappearance.EdgeAppearanceEvent
 import com.edgegesture.evilgodxu.ui.component.ColorPickerDialog
 import com.edgegesture.evilgodxu.ui.component.SectionCard
+import com.edgegesture.evilgodxu.ui.component.SliderTrack
 import com.edgegesture.evilgodxu.ui.component.SwitchRow
 import java.util.Locale
 import kotlin.math.roundToInt
 
 // 取色目标：同一个对话框服务分段反馈色与小白条颜色，确认后按目标回写对应设置
-// 触发反馈与底部小白条的区块。
-// 静止态的触发区渲染保持不变，这里只配置按下时才出现的反馈层与常驻提示条
 private sealed interface ColorTarget {
     data class Feedback(val segmentIndex: Int) : ColorTarget
     data object Bar : ColorTarget
 }
 
-// 取色对话框只服务本区块，按区块内弹层处理，状态留在这里
+// 触发反馈与底部小白条的区块：只配置按下时出现的反馈层与常驻提示条
 // segmentCount：三边中最大的段数，决定要列出几段的独立配色
 // bottomSegmentCount：底边段数，决定小白条是独立定宽还是跟随真实分段
 @Composable
@@ -69,7 +60,10 @@ fun EdgeAppearanceSection(
     var colorTarget by remember { mutableStateOf<ColorTarget?>(null) }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionCard(title = stringResource(R.string.trigger_feedback_section)) {
+        SectionCard(
+            title = stringResource(R.string.trigger_feedback_section),
+            titleTopPadding = 0.dp,
+        ) {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 SwitchRow(
                     title = stringResource(R.string.trigger_feedback_enabled_title),
@@ -232,7 +226,7 @@ private fun ColorSettingRow(
     }
 }
 
-// 整数滑杆行：拖动只更新本地比例，松手才落库
+// 整数滑杆行：与手势配置共用 SliderTrack，拖动即时更新本地预览，松手才落库
 @Composable
 private fun SliderSettingRow(
     title: String,
@@ -242,11 +236,7 @@ private fun SliderSettingRow(
     onValueChange: (Int) -> Unit,
 ) {
     val span = (range.last - range.first).coerceAtLeast(1)
-    val fraction = ((value - range.first).toFloat() / span).coerceIn(0f, 1f)
-    var localFraction by remember(value) { mutableFloatStateOf(fraction) }
-    val shownValue = (range.first + localFraction * span)
-        .roundToInt()
-        .coerceIn(range.first, range.last)
+    var localValue by remember(value) { mutableIntStateOf(value.coerceIn(range.first, range.last)) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -261,95 +251,25 @@ private fun SliderSettingRow(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "$shownValue$unit",
+                text = "$localValue$unit",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        AppearanceSlider(
-            fraction = localFraction,
-            onFractionChange = { localFraction = it },
-            onFractionChangeFinished = {
-                val target = (range.first + localFraction * span)
+        Spacer(modifier = Modifier.height(4.dp))
+        SliderTrack(
+            fraction = ((localValue - range.first).toFloat() / span).coerceIn(0f, 1f),
+            onFractionChange = { ratio ->
+                localValue = (range.first + ratio * span)
                     .roundToInt()
                     .coerceIn(range.first, range.last)
-                if (target != value) onValueChange(target)
             },
-            modifier = Modifier.padding(horizontal = 16.dp),
+            onFractionChangeFinished = {
+                if (localValue != value) onValueChange(localValue)
+            },
+            modifier = Modifier.padding(horizontal = 12.dp),
         )
-    }
-}
-
-// 与全局 SliderTrack 同视觉的滑杆。按下事件在这里立刻消费，
-// 页面垂直滚动因此不会把拖动抢走，这是本页滑杆曾经拖不动的原因
-@Composable
-private fun AppearanceSlider(
-    fraction: Float,
-    onFractionChange: (Float) -> Unit,
-    onFractionChangeFinished: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-    val surface = MaterialTheme.colorScheme.surface
-    val trackHeight = 6.dp
-    val thumbRadius = 9.dp
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    onFractionChange((down.position.x / size.width).coerceIn(0f, 1f))
-
-                    var tracked = true
-                    while (tracked) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                        if (change == null || !change.pressed) {
-                            tracked = false
-                        } else {
-                            change.consume()
-                            onFractionChange(
-                                (change.position.x / size.width).coerceIn(0f, 1f)
-                            )
-                        }
-                    }
-                    onFractionChangeFinished()
-                }
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val trackY = h / 2f
-            val trackH = trackHeight.toPx()
-            val thumbR = thumbRadius.toPx()
-            val thumbX = w * fraction.coerceIn(0f, 1f)
-
-            drawRoundRect(
-                color = surfaceVariant,
-                topLeft = Offset(0f, trackY - trackH / 2f),
-                size = Size(w, trackH),
-                cornerRadius = CornerRadius(trackH / 2f),
-            )
-            drawRoundRect(
-                color = primary,
-                topLeft = Offset(0f, trackY - trackH / 2f),
-                size = Size(thumbX, trackH),
-                cornerRadius = CornerRadius(trackH / 2f),
-            )
-            drawCircle(
-                color = surface,
-                radius = thumbR + 1.5.dp.toPx(),
-                center = Offset(thumbX, trackY),
-            )
-            drawCircle(color = primary, radius = thumbR, center = Offset(thumbX, trackY))
-        }
+        Spacer(modifier = Modifier.height(4.dp))
     }
 }

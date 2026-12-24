@@ -23,7 +23,9 @@ enum class GestureAction(val value: String) {
     // 定时提醒，具体分钟数单独存储
     REMIND("remind"),
     // 启动指定应用，目标包名单独存储
-    LAUNCH_APP("launch_app");
+    LAUNCH_APP("launch_app"),
+    // 通过 Shizuku 结束当前前台应用
+    KILL_APP("kill_app");
 
     companion object {
         fun fromValue(value: String): GestureAction = entries.find { it.value == value } ?: NONE

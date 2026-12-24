@@ -2,7 +2,6 @@ package com.edgegesture.evilgodxu.ui.component
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -13,12 +12,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.edgegesture.evilgodxu.ui.theme.AppShape
+import com.edgegesture.evilgodxu.ui.theme.AppSpacing
 
 // 全局分组卡片：带标题的内容卡片，供各页面复用
 @Composable
 fun SectionCard(
     title: String,
-    titleTopPadding: Dp = 20.dp,
+    titleTopPadding: Dp = AppSpacing.SectionTop,
     content: @Composable () -> Unit
 ) {
     Column {
@@ -29,10 +30,14 @@ fun SectionCard(
                 letterSpacing = 1.2.sp
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = titleTopPadding, bottom = 10.dp)
+            modifier = Modifier.padding(
+                start = 4.dp,
+                top = titleTopPadding,
+                bottom = AppSpacing.SectionBottom,
+            )
         )
         Card(
-            shape = RoundedCornerShape(20.dp),
+            shape = AppShape.Container,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface
             )

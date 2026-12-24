@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import com.edgegesture.evilgodxu.R
 import com.edgegesture.evilgodxu.appContainer
 import com.edgegesture.evilgodxu.utils.localization.ProvideLocalizedContext
+import com.edgegesture.evilgodxu.ui.theme.AppShape
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -97,7 +98,7 @@ private fun ColorPickerCard(
             .fillMaxWidth(0.9f)
             .padding(16.dp)
             .then(if (isLandscape) Modifier.heightIn(max = 520.dp) else Modifier),
-        shape = MaterialTheme.shapes.medium,
+        shape = AppShape.Container,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(
@@ -108,8 +109,8 @@ private fun ColorPickerCard(
         ) {
             Text(
                 text = stringResource(R.string.color_picker_title),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
 

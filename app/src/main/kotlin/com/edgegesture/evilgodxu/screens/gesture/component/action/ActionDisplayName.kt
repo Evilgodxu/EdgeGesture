@@ -28,5 +28,6 @@ fun getActionDisplayName(action: GestureAction): String {
         GestureAction.WECHAT_SCAN -> stringResource(R.string.gesture_action_wechat_scan)
         GestureAction.REMIND -> stringResource(R.string.gesture_action_remind)
         GestureAction.LAUNCH_APP -> stringResource(R.string.gesture_action_launch_app)
+        GestureAction.KILL_APP -> stringResource(R.string.gesture_action_kill_app)
     }
 }

@@ -6,11 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,11 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.edgegesture.evilgodxu.R
+import com.edgegesture.evilgodxu.ui.component.AppDialog
+import com.edgegesture.evilgodxu.ui.component.AppDialogButton
 
 // 定时提醒分钟数选择对话框：标题 + 步进调整 + 取消/确定
 @Composable
@@ -38,81 +35,43 @@ fun RemindTimerDialog(
 ) {
     var minutes by remember { mutableIntStateOf(initialMinutes.coerceIn(1, 999)) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+    AppDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.gesture_action_remind),
+        buttons = {
+            AppDialogButton(
+                label = stringResource(R.string.gesture_remind_timer_cancel),
+                onClick = onDismiss,
+            )
+            AppDialogButton(
+                label = stringResource(R.string.gesture_remind_timer_confirm),
+                primary = true,
+                onClick = { onConfirm(minutes) },
+            )
+        },
+    ) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            RemindAdjustButton(text = "−", onClick = { minutes = (minutes - 5).coerceAtLeast(1) })
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = stringResource(R.string.gesture_action_remind),
+                    text = minutes.toString(),
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    RemindAdjustButton(text = "−", onClick = { minutes = (minutes - 5).coerceAtLeast(1) })
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = minutes.toString(),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.gesture_remind_timer_minutes),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
-                        )
-                    }
-                    RemindAdjustButton(text = "+", onClick = { minutes = (minutes + 5).coerceAtMost(999) })
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.widthIn(max = 200.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                        onClick = onDismiss
-                    ) {
-                        Text(
-                            text = stringResource(R.string.gesture_remind_timer_cancel),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 10.dp)
-                        )
-                    }
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        onClick = { onConfirm(minutes) }
-                    ) {
-                        Text(
-                            text = stringResource(R.string.gesture_remind_timer_confirm),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 10.dp)
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.gesture_remind_timer_minutes),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp
+                )
             }
+            RemindAdjustButton(text = "+", onClick = { minutes = (minutes + 5).coerceAtMost(999) })
         }
+        Spacer(modifier = Modifier.height(4.dp))
     }
 }
 

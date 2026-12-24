@@ -3,7 +3,7 @@ package com.edgegesture.evilgodxu.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ============================================================
-// 新版 UI 设计配色方案
+// 配色方案
 // 深色主题参考 GitHub Dark (bg:#0d1117, card:#161b22, border:#30363d)
 // 浅色主题参考 GitHub Light (bg:#f6f8fa, card:#ffffff, border:#d0d7de)
 // 主色: Indigo (#3F51B5 / #B1B8DF)
@@ -44,6 +44,10 @@ val md_theme_light_onErrorContainer = Color(0xFF410E0B)
 val md_theme_light_inverseSurface = Color(0xFF30363D)
 val md_theme_light_inverseOnSurface = Color(0xFFF0F6FC)
 val md_theme_light_inversePrimary = Color(0xFFB1B8DF)
+
+// 成功态配色（如权限已授予状态标签）
+val md_theme_light_success = Color(0xFF3FB950)
+val md_theme_dark_success = Color(0xFF56D364)
 
 val md_theme_light_surfaceTint = Color(0xFF3F51B5)
 val md_theme_light_surfaceDim = Color(0xFFE8ECF0)

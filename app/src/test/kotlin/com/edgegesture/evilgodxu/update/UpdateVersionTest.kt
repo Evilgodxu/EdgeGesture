@@ -1,6 +1,9 @@
 package com.edgegesture.evilgodxu.update
 
+import com.edgegesture.evilgodxu.data.repository.pendingUpdateOf
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,5 +31,22 @@ class UpdateVersionTest {
     @Test
     fun `相同版本不是新版本`() {
         assertFalse(isNewerVersion("5.3.0", "5.3.0"))
+    }
+
+    @Test
+    fun `待更新信息缺版本或地址时不恢复`() {
+        assertNull(pendingUpdateOf(null, "https://example.com/a.apk", "", ""))
+        assertNull(pendingUpdateOf("  ", "https://example.com/a.apk", "", ""))
+        assertNull(pendingUpdateOf("5.6.0", "", "", ""))
+
+        val valid = pendingUpdateOf(" 5.6.0 ", "https://example.com/a.apk", null, null)
+        assertEquals("5.6.0", valid?.version)
+        assertEquals("", valid?.sha256)
+    }
+
+    @Test
+    fun `更新日志清洗标题井号与列表符号`() {
+        val raw = "## 新增\n- 边缘反馈\n* 小白条"
+        assertEquals("新增\n· 边缘反馈\n· 小白条", formatChangelog(raw))
     }
 }

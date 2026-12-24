@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.edgegesture.evilgodxu.ui.theme.AppShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.TouchApp
@@ -44,9 +45,9 @@ import com.edgegesture.evilgodxu.screens.gesture.component.action.getActionDispl
 // 点击类手势在配置列表中的起始槽位（单击/双击/长按）
 private const val TAP_SLOT_START = 6
 
-// 手势行图标着色：长按+滑动为紫色，点击类为青色
-private val SwipeLongPressIconColor = Color(0xFFa371f7)
-private val TapIconColor = Color(0xFF00BFA5)
+// 手势行图标着色：长按+滑动为紫罗兰，点击类为海蓝，与普通滑动的极光青主色拉开层次
+private val SwipeLongPressIconColor = Color(0xFF8B5CF6)
+private val TapIconColor = Color(0xFF3D7BFF)
 
 // 手势操作区块：分段标签 + 九宫动作列表，点击某行交由宿主打开动作选择
 @Composable
@@ -108,7 +109,7 @@ fun GestureActionsSection(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = AppShape.Container,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -161,7 +162,7 @@ private fun GestureActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(AppShape.Option)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),

@@ -20,6 +20,9 @@ data object LaunchBlockRoute : NavKey
 data object BackTapRoute : NavKey
 
 @Serializable
+data object EdgeAppearanceRoute : NavKey
+
+@Serializable
 data object LeftEdgeConfigRoute : NavKey
 
 @Serializable

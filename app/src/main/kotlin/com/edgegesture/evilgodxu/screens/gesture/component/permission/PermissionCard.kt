@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.edgegesture.evilgodxu.ui.theme.AppShape
+import com.edgegesture.evilgodxu.ui.theme.LocalSuccessColor
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,7 +44,7 @@ fun PermissionGroupCard(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(0.95f),
-            shape = RoundedCornerShape(20.dp),
+            shape = AppShape.Container,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface
             )
@@ -119,14 +120,15 @@ fun PermissionCard(
 
         // 右侧状态标签
         if (granted) {
+            val successColor = LocalSuccessColor.current
             Text(
                 text = stringResource(R.string.permission_granted),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF3FB950),
+                color = successColor,
                 modifier = Modifier
                     .background(
-                        color = Color(0xFF3FB950).copy(alpha = 0.12f),
+                        color = successColor.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(10.dp)
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp)

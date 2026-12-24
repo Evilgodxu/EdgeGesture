@@ -15,19 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +49,9 @@ import com.edgegesture.evilgodxu.data.app.AppInfo
 import com.edgegesture.evilgodxu.appContainer
 import com.edgegesture.evilgodxu.data.app.AppRepository
 import com.edgegesture.evilgodxu.data.app.loadAppIconBitmap
+import com.edgegesture.evilgodxu.ui.component.AppDialog
+import com.edgegesture.evilgodxu.ui.theme.AppShape
+import com.edgegesture.evilgodxu.ui.theme.AppSwitch
 
 // 应用选择对话框：按应用名称或包名即时过滤，用于为「启动应用」动作绑定目标应用。
 // 标题栏取消按钮左侧提供小窗启动开关，开启后选中的应用在触发时以小窗模式启动
@@ -92,101 +90,82 @@ fun AppPickerDialog(
 
     val focusManager = LocalFocusManager.current
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    AppDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.expand_panel_app_picker_title),
+        onClose = onDismiss,
+        scrollable = false,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.expand_panel_freeform_launch),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            AppSwitch(
+                checked = useFreeform,
+                onCheckedChange = { useFreeform = it },
+            )
+        }
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = {
                 Text(
-                    text = stringResource(R.string.expand_panel_app_picker_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontSize = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false)
+                    text = stringResource(R.string.expand_panel_search_hint),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface)
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+        ) {
+            if (isLoading && apps.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(48.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = stringResource(R.string.expand_panel_freeform_launch),
-                        fontSize = 12.sp,
+                        text = stringResource(R.string.expand_panel_loading_apps),
+                        fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Switch(
-                        checked = useFreeform,
-                        onCheckedChange = { useFreeform = it },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                    TextButton(onClick = onDismiss) {
-                        Text(
-                            text = stringResource(R.string.expand_panel_cancel),
-                            color = MaterialTheme.colorScheme.primary
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(items = filteredApps, key = { it.packageName }) { app ->
+                        AppPickerDialogItem(
+                            app = app,
+                            onClick = { onAppSelected(app.packageName, useFreeform) }
                         )
                     }
                 }
             }
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.expand_panel_search_hint),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface)
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp)
-                ) {
-                    if (isLoading && apps.isEmpty()) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(48.dp),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = stringResource(R.string.expand_panel_loading_apps),
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(items = filteredApps, key = { it.packageName }) { app ->
-                                AppPickerDialogItem(
-                                    app = app,
-                                    onClick = { onAppSelected(app.packageName, useFreeform) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {}
-    )
+        }
+    }
 }
 
 @Composable
@@ -196,7 +175,7 @@ private fun AppPickerDialogItem(app: AppInfo, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(AppShape.Option)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically

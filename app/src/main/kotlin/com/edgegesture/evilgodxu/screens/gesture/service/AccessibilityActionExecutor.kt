@@ -29,6 +29,8 @@ import com.edgegesture.evilgodxu.data.gesture.saveExpandPanelShortcut
 import com.edgegesture.evilgodxu.data.gesture.saveExpandPanelShortcutFreeform
 import com.edgegesture.evilgodxu.data.permission.PermissionMonitor
 import com.edgegesture.evilgodxu.data.permission.PermissionType
+import com.edgegesture.evilgodxu.data.shizuku.ShizukuManager
+import com.edgegesture.evilgodxu.data.shizuku.ShizukuState
 import com.edgegesture.evilgodxu.data.settings.ThemeMode
 import com.edgegesture.evilgodxu.log.CrashLogManager
 import com.edgegesture.evilgodxu.screens.gesture.service.expandpanel.ExpandPanelPermissionCallback
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 
 class AccessibilityActionExecutor(
@@ -120,6 +123,7 @@ class AccessibilityActionExecutor(
             GestureAction.WECHAT_SCAN -> launchScanWechat()
             GestureAction.REMIND -> scheduleReminder(remindMinutes ?: GestureSettingsKeys.DEFAULT_REMIND_MINUTES)
             GestureAction.LAUNCH_APP -> launchAppTarget?.let { launchApp(it, useFreeform) }
+            GestureAction.KILL_APP -> killCurrentForegroundApp()
             GestureAction.NONE -> {}
         }
     }
@@ -344,6 +348,48 @@ class AccessibilityActionExecutor(
         } catch (e: Exception) {
             CrashLogManager.logException("AccessibilityActionExecutor", "启动应用失败", e)
             false
+        }
+    }
+
+    // 结束当前前台应用：桌面、本应用窗口不处理；Shizuku 未就绪时给出提示并请求授权，
+    // 已授权则复用与最近任务滑掉一致的 am stop-app 通道
+    private fun killCurrentForegroundApp() {
+        executorScope.launch {
+            val target = currentApp ?: service.rootInActiveWindow?.packageName?.toString()
+            if (target == null || target == service.packageName || target in homePackages) {
+                showToastOnMain(service.getString(R.string.kill_app_no_foreground_toast))
+                return@launch
+            }
+
+            if (!ShizukuManager.isAvailable()) {
+                val hintRes = when (ShizukuManager.state.value) {
+                    ShizukuState.NotInstalled -> R.string.launch_block_shizuku_not_installed_short
+                    ShizukuState.NotRunning -> R.string.launch_block_shizuku_not_running_short
+                    else -> R.string.launch_block_shizuku_denied_short
+                }
+                showToastOnMain(service.getString(hintRes))
+                if (ShizukuManager.state.value is ShizukuState.Denied ||
+                    ShizukuManager.state.value is ShizukuState.Waiting
+                ) {
+                    withContext(Dispatchers.Main) {
+                        ShizukuManager.requestPermission(SHIZUKU_KILL_PERMISSION_CODE)
+                    }
+                }
+                return@launch
+            }
+
+            if (ShizukuManager.removePackageTasks(target)) {
+                appHistory.remove(target)
+                if (currentApp == target) currentApp = null
+            } else {
+                showToastOnMain(service.getString(R.string.kill_app_failed_toast))
+            }
+        }
+    }
+
+    private fun showToastOnMain(message: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(service, message, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -572,5 +618,6 @@ class AccessibilityActionExecutor(
         private const val REMIND_REQUEST_CODE_BASE = 3000
         // 前台应用历史的保留条数，只影响「上一个应用」能回溯的深度
         private const val APP_HISTORY_LIMIT = 10
+        private const val SHIZUKU_KILL_PERMISSION_CODE = 1003
     }
 }

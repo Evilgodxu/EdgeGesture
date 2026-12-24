@@ -153,7 +153,12 @@ object ShizukuManager {
         return if (service != null) {
             try {
                 val result = service.executeCommand(command)
-                Result.success(result)
+                // UserService 非零退出码时返回以 Error 开头的文本而不抛异常，需一并视为失败
+                if (result.startsWith("Error") || result.startsWith("Exception:")) {
+                    Result.failure(IllegalStateException(result))
+                } else {
+                    Result.success(result)
+                }
             } catch (e: Exception) {
                 CrashLogManager.logException("ShizukuManager", "执行命令失败", e)
                 Result.failure(e)

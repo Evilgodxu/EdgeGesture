@@ -10,11 +10,12 @@ import androidx.core.net.toUri
 import com.edgegesture.evilgodxu.R
 import com.edgegesture.evilgodxu.log.CrashLogManager
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-// APK 下载与安装：复用已校验的同版本安装包，下载后校验 SHA-256 再拉起系统安装界面
+// APK 下载与安装：复用已校验的同版本安装包，下载到独立临时文件后校验 SHA-256 再拉起系统安装界面
 class UpdateDownloader(
     private val context: Context,
 ) {
@@ -29,80 +30,140 @@ class UpdateDownloader(
         updateInfo: UpdateInfo,
         onProgress: (Float) -> Unit = {},
     ): Boolean {
-        val fileName = "EdgeGesture_${updateInfo.latestVersion}.apk"
-        val outFile = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
+        val fileName = apkFileName(updateInfo.latestVersion)
+        val outDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        val finalFile = File(outDir, fileName)
 
         // 下载、轮询、文件操作全部在 IO 线程执行，避免 DownloadManager IPC 阻塞主线程
         return withContext(Dispatchers.IO) {
             // 复用上次已下载但未安装的同一版本安装包，避免重复下载
-            if (outFile.exists()) {
-                if (verifyApkHash(outFile, updateInfo.sha256)) {
+            if (finalFile.exists()) {
+                if (verifyApkHash(finalFile, updateInfo.sha256)) {
                     onProgress(1f)
-                    installApk(outFile)
+                    installApk(finalFile)
                     return@withContext true
                 }
-                outFile.delete()
+                finalFile.delete()
             }
 
             val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            // 进程被杀后旧下载可能仍在写同一目录：先取消本应用的残留任务并清掉旧更新包，
+            // 避免与新任务并发写同一目标文件
+            cancelStaleDownloads(downloadManager, updateInfo.downloadUrl, outDir)
+            pruneUpdateApks(outDir, keepName = null)
+
+            // 每次尝试写入独立临时文件，杜绝断点续传半截文件与进度口径错位
+            val downloadFile = File(
+                outDir,
+                "EdgeGesture_${updateInfo.latestVersion}_${System.currentTimeMillis()}.apk",
+            )
             val request = DownloadManager.Request(requireHttps(updateInfo.downloadUrl).toUri())
                 .setTitle(context.getString(R.string.update_notification_title))
                 .setDescription(context.getString(R.string.update_notification_downloading, updateInfo.latestVersion))
-                .setDestinationUri(Uri.fromFile(outFile))
+                .setDestinationUri(Uri.fromFile(downloadFile))
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
 
             val downloadId = downloadManager.enqueue(request)
-            var lastProgressBytes = -1L
-            var stallCount = 0
+            try {
+                var lastProgressBytes = -1L
+                var stallCount = 0
 
-            // 轮询下载进度
-            while (true) {
-                val (status, done, total) = queryProgress(downloadManager, downloadId) ?: break
+                // 轮询下载进度
+                while (true) {
+                    val (status, done, total) = queryProgress(downloadManager, downloadId) ?: break
 
-                when (status) {
-                    DownloadManager.STATUS_SUCCESSFUL -> {
-                        onProgress(1f)
-                        // 完整性校验：与 GitHub 提供的 SHA-256 比对，不符或不可校验一律拒绝安装
-                        if (!verifyApkHash(outFile, updateInfo.sha256)) {
-                            outFile.delete()
-                            onProgress(-1f)
-                            return@withContext false
-                        }
-                        installApk(outFile)
-                        return@withContext true
-                    }
-
-                    DownloadManager.STATUS_FAILED -> {
-                        onProgress(-1f)
-                        return@withContext false
-                    }
-
-                    else -> {
-                        if (total > 0) {
-                            onProgress(done.toFloat() / total)
-                        }
-
-                        // 进度停滞超过阈值判定失败，避免无限等待
-                        if (done == lastProgressBytes) {
-                            stallCount++
-                            if (stallCount >= STALL_POLLS) {
-                                downloadManager.remove(downloadId)
+                    when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> {
+                            // 完整性校验：与 GitHub 提供的 SHA-256 比对，不符或不可校验一律拒绝安装
+                            if (!verifyApkHash(downloadFile, updateInfo.sha256)) {
+                                downloadFile.delete()
                                 onProgress(-1f)
                                 return@withContext false
                             }
-                        } else {
-                            lastProgressBytes = done
-                            stallCount = 0
+                            onProgress(1f)
+                            val installFile = promoteDownloadedPackage(downloadFile, finalFile)
+                            installApk(installFile)
+                            return@withContext true
                         }
-                        delay(POLL_INTERVAL_MS)
+
+                        DownloadManager.STATUS_FAILED -> {
+                            downloadFile.delete()
+                            onProgress(-1f)
+                            return@withContext false
+                        }
+
+                        else -> {
+                            if (total > 0) {
+                                onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                            }
+
+                            // 进度停滞超过阈值判定失败，避免无限等待
+                            if (done == lastProgressBytes) {
+                                stallCount++
+                                if (stallCount >= STALL_POLLS) {
+                                    downloadManager.remove(downloadId)
+                                    downloadFile.delete()
+                                    onProgress(-1f)
+                                    return@withContext false
+                                }
+                            } else {
+                                lastProgressBytes = done
+                                stallCount = 0
+                            }
+                            delay(POLL_INTERVAL_MS)
+                        }
                     }
                 }
+            } catch (e: CancellationException) {
+                downloadManager.remove(downloadId)
+                throw e
+            } finally {
+                if (downloadFile.exists()) downloadFile.delete()
             }
             onProgress(-1f)
             false
         }
+    }
+
+    private fun apkFileName(version: String): String = "EdgeGesture_$version.apk"
+
+    // 只停本应用发起的更新下载：同下载地址或目标落在应用专属下载目录
+    private fun cancelStaleDownloads(dm: DownloadManager, url: String, dir: File) {
+        val dirUri = Uri.fromFile(dir).toString().trimEnd('/') + '/'
+        try {
+            val staleIds = mutableListOf<Long>()
+            dm.query(DownloadManager.Query()).use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+                val uriCol = cursor.getColumnIndex(DownloadManager.COLUMN_URI)
+                val localCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                while (cursor.moveToNext()) {
+                    val uri = if (uriCol >= 0) cursor.getString(uriCol) else null
+                    val local = if (localCol >= 0) cursor.getString(localCol) else null
+                    if (uri == url || local?.startsWith(dirUri) == true) {
+                        staleIds += cursor.getLong(idCol)
+                    }
+                }
+            }
+            staleIds.forEach { dm.remove(it) }
+        } catch (e: Exception) {
+            CrashLogManager.logException(TAG, "清理旧下载任务失败", e)
+        }
+    }
+
+    // 只清理更新器自身命名（EdgeGesture_ 前缀）的 APK，不动用户其它下载文件
+    private fun pruneUpdateApks(dir: File, keepName: String?) {
+        dir.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("EdgeGesture_") && it.extension.equals("apk", ignoreCase = true) }
+            ?.filterNot { it.name == keepName }
+            ?.forEach { it.delete() }
+    }
+
+    // 校验通过后归正为固定文件名，便于下次直接复用；改名失败直接用临时文件安装
+    private fun promoteDownloadedPackage(downloadFile: File, finalFile: File): File {
+        finalFile.delete()
+        return if (downloadFile.renameTo(finalFile)) finalFile else downloadFile
     }
 
     private fun queryProgress(

@@ -1,0 +1,74 @@
+package com.edgegesture.evilgodxu.ui.theme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+
+// 界面尺度令牌：形状、间距、透明度与动效统一取值
+// 圆角按容器层级分档
+object AppShape {
+    /** 设置分组卡片、对话框与列表卡片等外层容器 */
+    val Container = RoundedCornerShape(12.dp)
+
+    /** 列表行、快捷开关与面板内的紧凑条目卡片 */
+    val Option = RoundedCornerShape(8.dp)
+
+    /** 底部弹层上缘两角的小圆角矩形，底边贴合屏幕保持直角 */
+    val SheetTop = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+
+    /** 搜索框、输入框与按钮控件，保持矩形比例不取半高胶囊 */
+    val Control = RoundedCornerShape(10.dp)
+
+    /** 极小标记，如迷你小封面 */
+    val Micro = RoundedCornerShape(6.dp)
+
+    /** 滑条、开关与音量浮层的圆角矩形滑块 */
+    val Thumb = RoundedCornerShape(4.dp)
+
+    /** 贴在轨道上的数值遮罩 */
+    val Mask = RoundedCornerShape(2.dp)
+}
+
+// 间距以 4dp 为基准；6/10/14 仅行内微调
+object AppSpacing {
+    /** 分区标题的上方留白 */
+    val SectionTop = 20.dp
+
+    /** 分区标题与卡片之间的间距 */
+    val SectionBottom = 10.dp
+
+    /** 卡片内列表行的左右内边距 */
+    val RowHorizontal = 16.dp
+
+    /** 卡片内列表行的上下内边距 */
+    val RowVertical = 12.dp
+
+    /** 对话框内边距 */
+    val Dialog = 16.dp
+
+    /** 相邻元素的标准间隔 */
+    val Gap = 8.dp
+}
+
+// 透明度只允许这几档
+object AppAlpha {
+    /** 次要文字与图标 */
+    const val Secondary = 0.6f
+
+    /** 禁用态 */
+    const val Disabled = 0.4f
+
+    /** 选中态叠加底色（配 primary） */
+    const val Selected = 0.10f
+
+    /** 浮层卡片不透明度，保对比度 */
+    const val FloatingSurface = 0.96f
+}
+
+// 动效时长
+object AppMotion {
+    /** 标准转场 */
+    const val Standard = 350
+
+    /** 开关滑块位移与颜色过渡 */
+    const val SwitchToggle = 180
+}

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.edgegesture.evilgodxu.ui.theme.AppShape
+import com.edgegesture.evilgodxu.ui.theme.LocalSuccessColor
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.PlayArrow
@@ -35,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -114,7 +115,7 @@ private fun ServiceStatusCard(
             modifier = modifier
                 .fillMaxWidth(0.95f)
                 .padding(vertical = 8.dp),
-            shape = RoundedCornerShape(20.dp),
+            shape = AppShape.Container,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface,
             ),
@@ -145,7 +146,7 @@ private fun ServiceStatusCard(
                         modifier = Modifier
                             .size(10.dp)
                             .background(
-                                color = if (enabled) Color(0xFF3FB950) else MaterialTheme.colorScheme.error,
+                                color = if (enabled) LocalSuccessColor.current else MaterialTheme.colorScheme.error,
                                 shape = RoundedCornerShape(50),
                             ),
                     )
@@ -164,7 +165,7 @@ private fun ServiceStatusCard(
                 Button(
                     onClick = { onToggleService(!enabled) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = AppShape.Control,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         contentColor = if (enabled) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,

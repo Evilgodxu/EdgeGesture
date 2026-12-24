@@ -2,17 +2,11 @@ package com.edgegesture.evilgodxu.screens.settings.component.dialog
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,10 +14,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.edgegesture.evilgodxu.R
 import com.edgegesture.evilgodxu.appContainer
+import com.edgegesture.evilgodxu.ui.component.AppDialog
+import com.edgegesture.evilgodxu.ui.component.AppDialogButton
 import kotlinx.coroutines.launch
 
 @Composable
@@ -69,66 +67,80 @@ fun GestureConfigDialog(onDismiss: () -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.gesture_config_title),
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
+    AppDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.gesture_config_title),
+        buttons = {
+            AppDialogButton(
+                label = stringResource(R.string.gesture_config_import),
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/json")) },
+            )
+            AppDialogButton(
+                label = stringResource(R.string.gesture_config_export),
+                primary = true,
+                onClick = { exportLauncher.launch("edgegesture-config.json") },
             )
         },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.gesture_config_desc))
-                message?.let {
-                    Text(it, modifier = Modifier.padding(top = 12.dp))
-                }
-            }
-        },
-        confirmButton = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Button(onClick = { importLauncher.launch(arrayOf("application/json", "text/json")) }) {
-                    Text(stringResource(R.string.gesture_config_import))
-                }
-                Button(
-                    onClick = { exportLauncher.launch("edgegesture-config.json") },
-                    modifier = Modifier.padding(start = 12.dp)
-                ) {
-                    Text(stringResource(R.string.gesture_config_export))
-                }
-            }
+    ) {
+        Text(
+            text = stringResource(R.string.gesture_config_desc),
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        message?.let {
+            Text(
+                text = it,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+            )
         }
-    )
+    }
 
     if (showImportConfirm) {
-        AlertDialog(
-            onDismissRequest = { showImportConfirm = false; pendingImport = null },
-            title = { Text(stringResource(R.string.gesture_config_import_confirm_title)) },
-            text = { Text(stringResource(R.string.gesture_config_import_confirm_desc)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showImportConfirm = false
-                    scope.launch {
-                        runCatching {
-                            context.appContainer.configTransfer.import(pendingImport ?: error(emptyMessage))
-                        }.onFailure {
-                            message = importErrorTemplate.format(it.message ?: "")
-                        }.onSuccess {
-                            message = importSuccessMessage
+        val closeConfirm = {
+            showImportConfirm = false
+            pendingImport = null
+        }
+        AppDialog(
+            onDismiss = closeConfirm,
+            title = stringResource(R.string.gesture_config_import_confirm_title),
+            buttons = {
+                AppDialogButton(
+                    label = stringResource(R.string.dialog_cancel),
+                    onClick = closeConfirm,
+                )
+                AppDialogButton(
+                    label = stringResource(R.string.gesture_config_import_confirm_continue),
+                    primary = true,
+                    onClick = {
+                        showImportConfirm = false
+                        scope.launch {
+                            runCatching {
+                                context.appContainer.configTransfer.import(pendingImport ?: error(emptyMessage))
+                            }.onFailure {
+                                message = importErrorTemplate.format(it.message ?: "")
+                            }.onSuccess {
+                                message = importSuccessMessage
+                            }
+                            pendingImport = null
                         }
-                        pendingImport = null
-                    }
-                }) { Text(stringResource(R.string.gesture_config_import_confirm_continue)) }
+                    },
+                )
             },
-            dismissButton = {
-                TextButton(onClick = { showImportConfirm = false; pendingImport = null }) {
-                    Text(stringResource(R.string.dialog_cancel))
-                }
-            }
-        )
+        ) {
+            Text(
+                text = stringResource(R.string.gesture_config_import_confirm_desc),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }

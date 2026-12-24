@@ -16,11 +16,9 @@ import androidx.window.core.layout.WindowSizeClass
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.GestureStats
 import com.edgegesture.evilgodxu.data.gesture.StatsPeriod
-import com.edgegesture.evilgodxu.screens.gesture.EdgeAppearanceEvent
 import com.edgegesture.evilgodxu.screens.gesture.GestureSettingsUiState
 import com.edgegesture.evilgodxu.screens.gesture.component.preview.GesturePreview
 import com.edgegesture.evilgodxu.screens.gesture.component.config.AdvancedGestureSection
-import com.edgegesture.evilgodxu.screens.gesture.component.config.EdgeAppearanceSection
 import com.edgegesture.evilgodxu.screens.gesture.component.config.GestureSummarySection
 import com.edgegesture.evilgodxu.screens.gesture.component.config.TriggerAreaSection
 import com.edgegesture.evilgodxu.screens.gesture.component.config.buildBackTapDescription
@@ -48,6 +46,7 @@ fun GestureSettingsAssembly(
     onNavigateToBlacklist: () -> Unit,
     onNavigateToLaunchBlock: () -> Unit,
     onNavigateToBackTap: () -> Unit,
+    onNavigateToEdgeAppearance: () -> Unit,
     onNavigateToLeftEdge: () -> Unit,
     onNavigateToRightEdge: () -> Unit,
     onNavigateToBottomEdge: () -> Unit,
@@ -57,7 +56,6 @@ fun GestureSettingsAssembly(
     onAvoidKeyboardOverlapChange: (Boolean) -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
     onDoubleSwipeEnabledChange: (Boolean) -> Unit,
-    onEdgeAppearanceEvent: (EdgeAppearanceEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 判断是否使用双列布局：横屏或大屏幕设备
@@ -121,6 +119,7 @@ fun GestureSettingsAssembly(
                     GestureConfigSections(
                         settings = settings,
                         onNavigateToBackTap = onNavigateToBackTap,
+                        onNavigateToEdgeAppearance = onNavigateToEdgeAppearance,
                         onNavigateToLeftEdge = onNavigateToLeftEdge,
                         onNavigateToRightEdge = onNavigateToRightEdge,
                         onNavigateToBottomEdge = onNavigateToBottomEdge,
@@ -133,7 +132,6 @@ fun GestureSettingsAssembly(
                         onAvoidKeyboardOverlapChange = onAvoidKeyboardOverlapChange,
                         onVibrationEnabledChange = onVibrationEnabledChange,
                         onDoubleSwipeEnabledChange = onDoubleSwipeEnabledChange,
-                        onEdgeAppearanceEvent = onEdgeAppearanceEvent,
                     )
                 }
             }
@@ -184,6 +182,7 @@ fun GestureSettingsAssembly(
                     backTapEnabled = settings.backTapEnabled,
                     backTapDescription = buildBackTapDescription(settings),
                     onClick = onNavigateToBackTap,
+                    onEdgeAppearanceClick = onNavigateToEdgeAppearance,
                 )
             }
 
@@ -199,20 +198,6 @@ fun GestureSettingsAssembly(
                     onAvoidKeyboardOverlapChange = onAvoidKeyboardOverlapChange,
                     onVibrationEnabledChange = onVibrationEnabledChange,
                     onDoubleSwipeEnabledChange = onDoubleSwipeEnabledChange,
-                )
-            }
-
-            AnimatedVisibility(visible = settings.gestureEnabled) {
-                EdgeAppearanceSection(
-                    appearance = settings.edgeAppearance,
-                    segmentCount = maxOf(
-                        settings.leftSegmentCount,
-                        settings.rightSegmentCount,
-                        settings.bottomSegmentCount,
-                    ),
-                    bottomSegmentCount = settings.bottomSegmentCount,
-                    onEvent = onEdgeAppearanceEvent,
-                    modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
 
@@ -265,6 +250,7 @@ private fun ServiceEntrySections(
 private fun GestureConfigSections(
     settings: GestureSettingsState,
     onNavigateToBackTap: () -> Unit,
+    onNavigateToEdgeAppearance: () -> Unit,
     onNavigateToLeftEdge: () -> Unit,
     onNavigateToRightEdge: () -> Unit,
     onNavigateToBottomEdge: () -> Unit,
@@ -277,7 +263,6 @@ private fun GestureConfigSections(
     onAvoidKeyboardOverlapChange: (Boolean) -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
     onDoubleSwipeEnabledChange: (Boolean) -> Unit,
-    onEdgeAppearanceEvent: (EdgeAppearanceEvent) -> Unit,
 ) {
     GestureSummarySection(
         onLeftClick = onNavigateToLeftEdge,
@@ -288,6 +273,7 @@ private fun GestureConfigSections(
         backTapEnabled = settings.backTapEnabled,
         backTapDescription = buildBackTapDescription(settings),
         onClick = onNavigateToBackTap,
+        onEdgeAppearanceClick = onNavigateToEdgeAppearance,
     )
     TriggerAreaSection(
         hideOverlay = settings.hideOverlay,
@@ -300,16 +286,6 @@ private fun GestureConfigSections(
         onAvoidKeyboardOverlapChange = onAvoidKeyboardOverlapChange,
         onVibrationEnabledChange = onVibrationEnabledChange,
         onDoubleSwipeEnabledChange = onDoubleSwipeEnabledChange,
-    )
-    EdgeAppearanceSection(
-        appearance = settings.edgeAppearance,
-        segmentCount = maxOf(
-            settings.leftSegmentCount,
-            settings.rightSegmentCount,
-            settings.bottomSegmentCount,
-        ),
-        bottomSegmentCount = settings.bottomSegmentCount,
-        onEvent = onEdgeAppearanceEvent,
     )
     MoreGridSection(
         onExpandPanel = onNavigateToExpandPanel,
