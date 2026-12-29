@@ -16,6 +16,7 @@ import com.edgegesture.evilgodxu.data.gesture.GestureAction
 import com.edgegesture.evilgodxu.data.gesture.GestureSettingsState
 import com.edgegesture.evilgodxu.data.gesture.gestureSettingsFlow
 import com.edgegesture.evilgodxu.data.gesture.saveDoubleSwipeEnabled
+import com.edgegesture.evilgodxu.data.gesture.saveLongPressDelayMs
 import com.edgegesture.evilgodxu.data.gesture.saveGestureEnabled
 import com.edgegesture.evilgodxu.data.gesture.saveAvoidKeyboardOverlap
 import com.edgegesture.evilgodxu.data.gesture.saveBackTapAction
@@ -283,6 +284,13 @@ class GestureSettingsViewModel(
     fun setDoubleSwipeEnabled(enabled: Boolean) {
         viewModelScope.launch {
             context.saveDoubleSwipeEnabled(enabled)
+        }
+    }
+
+    // 设置长按延迟（毫秒）
+    fun setLongPressDelayMs(delayMs: Int) {
+        viewModelScope.launch {
+            context.saveLongPressDelayMs(delayMs)
         }
     }
 }

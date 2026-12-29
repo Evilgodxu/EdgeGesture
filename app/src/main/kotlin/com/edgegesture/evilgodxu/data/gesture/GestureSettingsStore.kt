@@ -166,6 +166,7 @@ object GestureSettingsKeys {
     val BLACKLIST_INITIALIZED = booleanPreferencesKey("blacklist_initialized")
     val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
     val DOUBLE_SWIPE_ENABLED = booleanPreferencesKey("double_swipe_enabled")
+    val LONG_PRESS_DELAY_MS = intPreferencesKey("long_press_delay_ms")
 
     // 启动应用动作的目标包名存储键后缀，实际键名为「动作键名 + 后缀」
     const val LAUNCH_APP_TARGET_SUFFIX = "__launch_app_target"

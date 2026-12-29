@@ -56,6 +56,7 @@ fun GestureSettingsAssembly(
     onAvoidKeyboardOverlapChange: (Boolean) -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
     onDoubleSwipeEnabledChange: (Boolean) -> Unit,
+    onLongPressDelayChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 判断是否使用双列布局：横屏或大屏幕设备
@@ -132,6 +133,7 @@ fun GestureSettingsAssembly(
                         onAvoidKeyboardOverlapChange = onAvoidKeyboardOverlapChange,
                         onVibrationEnabledChange = onVibrationEnabledChange,
                         onDoubleSwipeEnabledChange = onDoubleSwipeEnabledChange,
+                        onLongPressDelayChange = onLongPressDelayChange,
                     )
                 }
             }
@@ -193,11 +195,13 @@ fun GestureSettingsAssembly(
                     avoidKeyboardOverlap = settings.avoidKeyboardOverlap,
                     vibrationEnabled = settings.vibrationEnabled,
                     doubleSwipeEnabled = settings.doubleSwipeEnabled,
+                    longPressDelayMs = settings.longPressDelayMs,
                     onHideOverlayChange = onHideOverlayChange,
                     onHideFromRecentsChange = onHideFromRecentsChange,
                     onAvoidKeyboardOverlapChange = onAvoidKeyboardOverlapChange,
                     onVibrationEnabledChange = onVibrationEnabledChange,
                     onDoubleSwipeEnabledChange = onDoubleSwipeEnabledChange,
+                    onLongPressDelayChange = onLongPressDelayChange,
                 )
             }
 
@@ -263,6 +267,7 @@ private fun GestureConfigSections(
     onAvoidKeyboardOverlapChange: (Boolean) -> Unit,
     onVibrationEnabledChange: (Boolean) -> Unit,
     onDoubleSwipeEnabledChange: (Boolean) -> Unit,
+    onLongPressDelayChange: (Int) -> Unit,
 ) {
     GestureSummarySection(
         onLeftClick = onNavigateToLeftEdge,
@@ -281,11 +286,13 @@ private fun GestureConfigSections(
         avoidKeyboardOverlap = settings.avoidKeyboardOverlap,
         vibrationEnabled = settings.vibrationEnabled,
         doubleSwipeEnabled = settings.doubleSwipeEnabled,
+        longPressDelayMs = settings.longPressDelayMs,
         onHideOverlayChange = onHideOverlayChange,
         onHideFromRecentsChange = onHideFromRecentsChange,
         onAvoidKeyboardOverlapChange = onAvoidKeyboardOverlapChange,
         onVibrationEnabledChange = onVibrationEnabledChange,
         onDoubleSwipeEnabledChange = onDoubleSwipeEnabledChange,
+        onLongPressDelayChange = onLongPressDelayChange,
     )
     MoreGridSection(
         onExpandPanel = onNavigateToExpandPanel,

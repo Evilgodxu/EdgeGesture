@@ -37,6 +37,10 @@
     <string name="gesture_double_swipe_title">Double swipe</string>
     <string name="gesture_double_swipe_desc">Requires two consecutive swipes on full-screen or landscape screens</string>
 
+    <!-- Long press delay -->
+    <string name="gesture_long_press_delay_title">Long-press delay</string>
+    <string name="gesture_long_press_delay_desc">Hold time before long-press and long-press-swipe trigger</string>
+
     <!-- Overlay visibility -->
     <string name="gesture_hide_overlay_title">Hide overlay</string>
     <string name="gesture_hide_overlay_desc">Hide the gesture trigger area</string>

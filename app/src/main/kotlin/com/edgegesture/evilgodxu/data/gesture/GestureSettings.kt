@@ -53,6 +53,12 @@ fun Preferences.toGestureSettingsState(): GestureSettingsState {
         avoidKeyboardOverlap = this[GestureSettingsKeys.AVOID_KEYBOARD_OVERLAP] ?: false,
         vibrationEnabled = this[GestureSettingsKeys.VIBRATION_ENABLED] ?: false,
         doubleSwipeEnabled = this[GestureSettingsKeys.DOUBLE_SWIPE_ENABLED] ?: false,
+        longPressDelayMs = (this[GestureSettingsKeys.LONG_PRESS_DELAY_MS]
+            ?: GestureSettingsState.DEFAULT_LONG_PRESS_DELAY_MS)
+            .coerceIn(
+                GestureSettingsState.LONG_PRESS_DELAY_MIN_MS,
+                GestureSettingsState.LONG_PRESS_DELAY_MAX_MS,
+            ),
         // 背面双击
         backTapEnabled = this[GestureSettingsKeys.BACK_TAP_ENABLED] ?: false,
         backTapSensitivity = this[GestureSettingsKeys.BACK_TAP_SENSITIVITY] ?: 5,
@@ -485,6 +491,15 @@ suspend fun Context.saveVibrationEnabled(enabled: Boolean) = withContext(Dispatc
 suspend fun Context.saveDoubleSwipeEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
     gestureDataStore.edit { prefs ->
         prefs[GestureSettingsKeys.DOUBLE_SWIPE_ENABLED] = enabled
+    }
+}
+
+suspend fun Context.saveLongPressDelayMs(delayMs: Int) = withContext(Dispatchers.IO) {
+    gestureDataStore.edit { prefs ->
+        prefs[GestureSettingsKeys.LONG_PRESS_DELAY_MS] = delayMs.coerceIn(
+            GestureSettingsState.LONG_PRESS_DELAY_MIN_MS,
+            GestureSettingsState.LONG_PRESS_DELAY_MAX_MS,
+        )
     }
 }
 
