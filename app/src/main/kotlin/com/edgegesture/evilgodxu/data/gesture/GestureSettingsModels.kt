@@ -139,6 +139,7 @@ data class GestureSettingsState(
     val avoidKeyboardOverlap: Boolean = false,
     val vibrationEnabled: Boolean = false,
     val doubleSwipeEnabled: Boolean = false,
+    val longPressDelayMs: Int = DEFAULT_LONG_PRESS_DELAY_MS,
     // 背面双击设置
     val backTapEnabled: Boolean = false,
     val backTapSensitivity: Int = 5,
@@ -222,4 +223,11 @@ data class GestureSettingsState(
     val launchAppFreeform: Map<String, Boolean> = emptyMap(),
     // 定时提醒动作的分钟数，key 为动作存储键名，缺省时使用 [GestureSettingsKeys.DEFAULT_REMIND_MINUTES]
     val remindMinutes: Map<String, Int> = emptyMap()
-)
+) {
+    companion object {
+        const val DEFAULT_LONG_PRESS_DELAY_MS = 400
+        const val LONG_PRESS_DELAY_MIN_MS = 100
+        const val LONG_PRESS_DELAY_MAX_MS = 1000
+        const val LONG_PRESS_DELAY_STEP_MS = 50
+    }
+}

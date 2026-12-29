@@ -166,6 +166,7 @@ fun GestureSettingsScreen(
             onAvoidKeyboardOverlapChange = viewModel::setAvoidKeyboardOverlap,
             onVibrationEnabledChange = viewModel::setVibrationEnabled,
             onDoubleSwipeEnabledChange = viewModel::setDoubleSwipeEnabled,
+            onLongPressDelayChange = viewModel::setLongPressDelayMs,
             modifier = Modifier
                 .fillMaxSize()
                 .consumeWindowInsets(innerPadding)

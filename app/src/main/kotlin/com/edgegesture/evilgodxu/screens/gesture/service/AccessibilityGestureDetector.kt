@@ -62,7 +62,6 @@ class AccessibilityGestureDetector(
         // 本次触摸是否为双击的第二次点击
         var isSecondTap = false
         val swipeThreshold = 80f // 滑动触发阈值（像素）
-        val longPressThreshold = 200L // 长按触发阈值（毫秒）
         val doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong() // 双击判定窗口（毫秒）
         val tapSlop = ViewConfiguration.get(view.context).scaledTouchSlop.toFloat() // 点击允许的最大位移
 
@@ -122,6 +121,12 @@ class AccessibilityGestureDetector(
                         }
                     }
                     longPressRunnable = runnable
+                    val longPressThreshold = settingsProvider().longPressDelayMs
+                        .coerceIn(
+                            GestureSettingsState.LONG_PRESS_DELAY_MIN_MS,
+                            GestureSettingsState.LONG_PRESS_DELAY_MAX_MS,
+                        )
+                        .toLong()
                     handler.postDelayed(runnable, longPressThreshold)
                     onPressChange(true)
                     true
